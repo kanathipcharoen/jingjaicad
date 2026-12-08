@@ -429,29 +429,107 @@ Object.assign(ALIAS, { EL: 'ELLIPSE', SK: 'SKETCH', LE: 'LEADER', REVC: 'REVCLOU
   LAYOFF: 'LAYOFF', LAYISO: 'LAYISO', COL: 'COLOR', FI: 'FIND', IM: 'IMAGE', BM: 'VIEWS' });
 
 // ---------- Fillet / Chamfer ----------
+const isLinePl = e => e.type === 'line' || (e.type === 'pline' && !e.solid && e.pts.length >= 2);
+// ช่วงของโพลีไลน์ที่ใกล้จุดแตะที่สุด
+function plSegAt(e, p) {
+  const P = e.pts, n = e.closed ? P.length : P.length - 1; let bi = 0, bd = Infinity;
+  for (let i = 0; i < n; i++) { const d = Geo.nearSeg(p, P[i], P[(i + 1) % P.length]).d; if (d < bd) { bd = d; bi = i; } }
+  return bi;
+}
+// แทนมุมที่จุด Q (ระหว่าง P กับ R) ด้วยส่วนโค้ง/เส้นเฉียง → {pts, tA, tB} หรือข้อความผิดพลาด
+function cornerPts(P, Q, R, fillet, d1, d2) {
+  const LA = Geo.dist(P, Q), LB = Geo.dist(R, Q); if (LA < 1e-12 || LB < 1e-12) return 'ช่วงยาวศูนย์';
+  const uA = V.unit(V.sub(P, Q)), uB = V.unit(V.sub(R, Q)), th = Math.acos(Math.max(-1, Math.min(1, V.dot(uA, uB))));
+  if (th < 1e-6 || Math.abs(th - Math.PI) < 1e-6) return 'แนวเดียวกัน';
+  if (fillet) {
+    const r = d1 || 0; if (!r) return { pts: [Q], tA: 0, tB: 0 };
+    const t = r / Math.tan(th / 2), TA = V.add(Q, V.mul(uA, t)), TB = V.add(Q, V.mul(uB, t)), C = V.add(Q, V.mul(V.unit(V.add(uA, uB)), r / Math.sin(th / 2)));
+    const s1 = Math.atan2(TA.y - C.y, TA.x - C.x); let d = Geo.normA(Math.atan2(TB.y - C.y, TB.x - C.x) - s1); if (d > Math.PI) d -= 2 * Math.PI;
+    const n = Math.max(4, Math.ceil(Math.abs(d) / (2 * Math.PI / 180)));
+    const pts = Array.from({ length: n + 1 }, (_, k) => k === 0 ? TA : k === n ? TB : { x: C.x + r * Math.cos(s1 + d * k / n), y: C.y + r * Math.sin(s1 + d * k / n) });
+    return { pts, tA: t, tB: t };
+  }
+  if (!d1 && !d2) return { pts: [Q], tA: 0, tB: 0 };
+  return { pts: [V.add(Q, V.mul(uA, d1)), V.add(Q, V.mul(uB, d2))], tA: d1, tB: d2 };
+}
+const clean = pts => pts.filter((q, i) => i === 0 || Geo.dist(q, pts[i - 1]) > 1e-9);
+// มุมเดียวในโพลีไลน์เดียวกัน (ช่วง i กับ j ติดกัน)
+function plCorner(e, i, j, fillet, d1, d2) {
+  const P = e.pts, N = P.length, nS = e.closed ? N : N - 1;
+  let v, first;   // v = จุดยอดร่วม
+  if (j === (i + 1) % nS && (e.closed || j === i + 1)) { v = (i + 1) % N; first = 'A'; }
+  else if (i === (j + 1) % nS && (e.closed || i === j + 1)) { v = (j + 1) % N; first = 'B'; }
+  else return 'เลือกสองช่วงที่ต่อกันของโพลีไลน์ (หรือใช้ ทั้งเส้น(P))';
+  const prev = P[(v - 1 + N) % N], next = P[(v + 1) % N];
+  // ระยะเส้นที่ 1 ใช้กับช่วงที่แตะก่อน
+  const r = cornerPts(prev, P[v], next, fillet, first === 'A' ? d1 : d2, first === 'A' ? d2 : d1);
+  if (typeof r === 'string') return r === 'แนวเดียวกัน' ? 'สองช่วงอยู่แนวเดียวกัน' : r;
+  if (r.pts.length === 1) return null;
+  if (r.tA > Geo.dist(prev, P[v]) + 1e-9 || r.tB > Geo.dist(next, P[v]) + 1e-9) return fillet ? 'รัศมีใหญ่เกินความยาวช่วง' : 'ระยะใหญ่เกินความยาวช่วง';
+  mark(); e.pts = clean([...P.slice(0, v), ...r.pts, ...P.slice(v + 1)]); touch(e); return null;
+}
+// ทุกมุมของโพลีไลน์
+function plAll(e, fillet, d1, d2) {
+  const P = e.pts.slice(); if (e.closed && P.length > 3 && Geo.dist(P[0], P[P.length - 1]) < 1e-9) P.pop();
+  const N = P.length, res = []; let done = 0, skip = 0;
+  for (let v = 0; v < N; v++) {
+    if (!e.closed && (v === 0 || v === N - 1)) { res.push(null); continue; }
+    const r = cornerPts(P[(v - 1 + N) % N], P[v], P[(v + 1) % N], fillet, d1, d2); res.push(typeof r === 'string' || r.pts.length === 1 ? null : r);
+  }
+  // ตรวจความยาวช่วง: ระยะที่กินจากสองปลายต้องไม่เกินความยาวช่วง
+  for (let pass = 0; pass < 2; pass++) for (let v = 0; v < N; v++) {
+    const r = res[v]; if (!r) continue; const nv = (v + 1) % N, pv = (v - 1 + N) % N;
+    const okA = r.tA + (res[pv] ? res[pv].tB : 0) <= Geo.dist(P[pv], P[v]) + 1e-9, okB = r.tB + (res[nv] ? res[nv].tA : 0) <= Geo.dist(P[v], P[nv]) + 1e-9;
+    if (!okA || !okB) { res[v] = null; skip++; }
+  }
+  const out = []; for (let v = 0; v < N; v++) { if (res[v]) { out.push(...res[v].pts); done++; } else out.push(P[v]); }
+  if (!done) return { done, skip };
+  mark(); e.pts = clean(out); touch(e); return { done, skip };
+}
+// ช่วงที่แตะ → ตัวจัดการปลายเส้น (เส้นตรง หรือช่วงปลายของโพลีไลน์เปิด)
+function segHandle(h) {
+  const e = h.e;
+  if (e.type === 'line') return { a1: { x: e.x1, y: e.y1 }, a2: { x: e.x2, y: e.y2 }, set: (end, T) => { if (end === 1) { e.x1 = T.x; e.y1 = T.y; } else { e.x2 = T.x; e.y2 = T.y; } }, can: () => true };
+  const P = e.pts, i = plSegAt(e, h.p), last = P.length - 2;
+  if (e.closed || (i !== 0 && i !== last)) return null;
+  return { a1: P[i], a2: P[i + 1], can: end => (end === 1 && i === 0) || (end === 2 && i === last),
+    set: (end, T) => { const k = end === 1 ? i : i + 1; P[k] = { ...P[k], x: T.x, y: T.y }; } };
+}
 async function cornerCmd(kind) {
   const F = kind === 'F';
   for (;;) {
     const st = F ? `รัศมี ${fmt(S.set.filletR)}` : `ระยะ ${fmt(S.set.chamD1)}, ${fmt(S.set.chamD2)}`;
-    const h1 = await getEnt(`เลือกเส้นที่ 1 (${st}) หรือ [${F ? 'รัศมี(R)' : 'ระยะ(D)'}] Enter จบ`, { kw: [[F ? 'R' : 'D', F ? 'รัศมี(R)' : 'ระยะ(D)']], filter: e => editable(e) && isLine(e) });
+    const h1 = await getEnt(`เลือกเส้น/ช่วงโพลีไลน์ที่ 1 (${st}) หรือ [${F ? 'รัศมี(R)' : 'ระยะ(D)'}/ทั้งเส้น(P)] Enter จบ`, { kw: [[F ? 'R' : 'D', F ? 'รัศมี(R)' : 'ระยะ(D)'], ['P', 'ทั้งโพลีไลน์(P)']], filter: e => editable(e) && isLinePl(e) });
     if (!h1) return;
     if (h1 === 'R') { const r = await getNum(`รัศมี <${fmt(S.set.filletR)}>`, { def: S.set.filletR }); if (r !== null) S.set.filletR = Math.abs(r); continue; }
     if (h1 === 'D') { const a = await getNum(`ระยะเส้นที่ 1 <${fmt(S.set.chamD1)}>`, { def: S.set.chamD1 }); if (a === null) continue; const b = await getNum(`ระยะเส้นที่ 2 <${fmt(a)}>`, { def: a }); if (b === null) continue; S.set.chamD1 = Math.abs(a); S.set.chamD2 = Math.abs(b); continue; }
+    if (h1 === 'P') {
+      const h = await getEnt(`แตะโพลีไลน์ที่จะทำ${F ? 'มุมโค้ง' : 'มุมเฉียง'}ทุกมุม`, { filter: e => editable(e) && e.type === 'pline' && !e.solid && e.pts.length >= 3 }); if (!h) continue;
+      const r = plAll(h.e, F, F ? S.set.filletR : S.set.chamD1, F ? null : S.set.chamD2);
+      if (r.done) { Cmd.marked = false; changed(); } log(`ทำ ${r.done} มุม${r.skip ? ` · ข้าม ${r.skip} มุม (ช่วงสั้นเกิน)` : ''}`, r.done ? 'r' : 'e'); continue;
+    }
     sel.clear(); sel.add(h1.e); redraw();
-    const h2 = await getEnt('เลือกเส้นที่ 2', { filter: e => editable(e) && isLine(e) && e !== h1.e }); sel.clear(); if (!h2) return;
-    const r = corner(h1, h2, F ? S.set.filletR : S.set.chamD1, F ? null : S.set.chamD2, F);
+    const h2 = await getEnt('เลือกเส้น/ช่วงโพลีไลน์ที่ 2', { filter: e => editable(e) && isLinePl(e) && (e !== h1.e || e.type === 'pline') }); sel.clear(); if (!h2) return;
+    let r;
+    if (h1.e === h2.e) { const i = plSegAt(h1.e, h1.p), j = plSegAt(h1.e, h2.p); r = i === j ? 'แตะช่วงเดียวกัน — เลือกอีกช่วงที่ต่อกัน' : plCorner(h1.e, i, j, F, F ? S.set.filletR : S.set.chamD1, F ? null : S.set.chamD2); }
+    else r = corner(h1, h2, F ? S.set.filletR : S.set.chamD1, F ? null : S.set.chamD2, F);
     if (r) log(r, 'e'); else { Cmd.marked = false; changed(); }
   }
 }
 function corner(h1, h2, d1, d2, fillet) {
-  const A = h1.e, B = h2.e, a1 = { x: A.x1, y: A.y1 }, a2 = { x: A.x2, y: A.y2 }, b1 = { x: B.x1, y: B.y1 }, b2 = { x: B.x2, y: B.y2 };
+  const A = segHandle(h1), B = segHandle(h2);
+  if (!A || !B) return 'ช่วงโพลีไลน์ที่แตะต้องเป็นช่วงปลายของโพลีไลน์เปิด (ถ้าเป็นมุมในโพลีไลน์เดียวกัน ให้แตะทั้งสองช่วงของโพลีไลน์นั้น)';
+  const { a1, a2 } = A, { a1: b1, a2: b2 } = B;
   const X = lineX(a1, a2, b1, b2); if (!X) return 'สองเส้นขนานกัน';
   // ปลายที่เก็บไว้ = ด้านที่แตะเลือก
   const keep = (p1, p2, pick) => { const u = V.unit(V.sub(p2, p1)), t = V.dot(V.sub(pick, X), u); return t >= 0 ? (V.dot(V.sub(p2, X), u) >= V.dot(V.sub(p1, X), u) ? 'b' : 'a') : (V.dot(V.sub(p2, X), u) >= V.dot(V.sub(p1, X), u) ? 'a' : 'b'); };
   const kA = keep(a1, a2, h1.p), kB = keep(b1, b2, h2.p);
+  const mvA = kA === 'a' ? 2 : 1, mvB = kB === 'a' ? 2 : 1;
+  if (!A.can(mvA) || !B.can(mvB)) return 'ตัดได้เฉพาะด้านปลายเปิดของโพลีไลน์ — แตะฝั่งที่ต้องการเก็บไว้';
   const KA = kA === 'a' ? a1 : a2, KB = kB === 'a' ? b1 : b2;
   const uA = V.unit(V.sub(KA, X)), uB = V.unit(V.sub(KB, X)), th = Math.acos(Math.max(-1, Math.min(1, V.dot(uA, uB))));
   if (th < 1e-6 || Math.abs(th - Math.PI) < 1e-6) return 'สองเส้นอยู่แนวเดียวกัน';
+  const E1 = h1.e;
   let TA, TB, extra = null;
   if (fillet) {
     const r = d1 || 0, t = r ? r / Math.tan(th / 2) : 0;
@@ -460,17 +538,16 @@ function corner(h1, h2, d1, d2, fillet) {
       if (t > V.len(V.sub(KA, X)) + 1e-9 || t > V.len(V.sub(KB, X)) + 1e-9) return 'รัศมีใหญ่เกินความยาวเส้น';
       const bis = V.unit(V.add(uA, uB)), C = V.add(X, V.mul(bis, r / Math.sin(th / 2)));
       let s1 = Math.atan2(TA.y - C.y, TA.x - C.x), s2 = Math.atan2(TB.y - C.y, TB.x - C.x); if (Geo.normA(s2 - s1) > Math.PI) [s1, s2] = [s2, s1];
-      extra = { type: 'arc', x: C.x, y: C.y, r, a1: s1, a2: s2, layer: A.layer, color: A.color };
+      extra = { type: 'arc', x: C.x, y: C.y, r, a1: s1, a2: s2, layer: E1.layer, color: E1.color };
     }
   } else {
     TA = V.add(X, V.mul(uA, d1)); TB = V.add(X, V.mul(uB, d2));
     if (d1 > V.len(V.sub(KA, X)) + 1e-9 || d2 > V.len(V.sub(KB, X)) + 1e-9) return 'ระยะใหญ่เกินความยาวเส้น';
-    if (d1 > 0 || d2 > 0) extra = { type: 'line', x1: TA.x, y1: TA.y, x2: TB.x, y2: TB.y, layer: A.layer, color: A.color };
+    if (d1 > 0 || d2 > 0) extra = { type: 'line', x1: TA.x, y1: TA.y, x2: TB.x, y2: TB.y, layer: E1.layer, color: E1.color };
   }
   mark();
-  if (kA === 'a') { A.x2 = TA.x; A.y2 = TA.y; } else { A.x1 = TA.x; A.y1 = TA.y; }
-  if (kB === 'a') { B.x2 = TB.x; B.y2 = TB.y; } else { B.x1 = TB.x; B.y1 = TB.y; }
-  touch(A); touch(B); if (extra) addEnt(extra);
+  A.set(mvA, TA); B.set(mvB, TB);
+  touch(h1.e); touch(h2.e); if (extra) addEnt(extra);
   return null;
 }
 async function radDim(k) {

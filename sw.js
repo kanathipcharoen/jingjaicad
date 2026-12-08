@@ -1,6 +1,6 @@
 /* Jingjai CAD — service worker: ใช้งานออฟไลน์ได้ */
-const CACHE = 'jingjaicad-v5';
-const FILES = ['./', 'index.html', 'css/app.css?v=5', 'js/geo.js?v=5', 'js/dxf.js?v=5', 'js/app.js?v=5', 'js/io.js?v=5', 'js/ui.js?v=5', 'js/mobile.js?v=5', 'js/survey.js?v=5', 'js/more.js?v=5',
+const CACHE = 'jingjaicad-v6';
+const FILES = ['./', 'index.html', 'css/app.css?v=6', 'js/geo.js?v=6', 'js/dxf.js?v=6', 'js/app.js?v=6', 'js/io.js?v=6', 'js/ui.js?v=6', 'js/mobile.js?v=6', 'js/survey.js?v=6', 'js/more.js?v=6',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
