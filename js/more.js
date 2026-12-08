@@ -34,7 +34,7 @@ function dimLin(p1, p2, d1, d2, txt, h) {   // เส้นช่วย + เส
 function arrowHead(tip, from, h) { const u = V.unit(V.sub(tip, from)), al = h * 0.9, aw = al * 0.3, b = V.sub(tip, V.mul(u, al)), n = V.perp(u); return [tip, V.add(b, V.mul(n, aw)), V.sub(b, V.mul(n, aw))]; }
 const readable = a => { a = Geo.normA(a); return (a > Math.PI / 2 && a <= 3 * Math.PI / 2) ? a + Math.PI : a; };
 function dim2Parts(e) {
-  const h = e.h || pm(S.set.txtMM), P = e.P, dd = S.set.dimDec ?? 2;
+  const h = e.h || dimH(), P = e.P, dd = S.set.dimDec ?? 2;
   if (e.k === 'lin') {
     const [p1, p2, q] = P; let d1, d2, val;
     if (e.dir === 'v') { d1 = { x: q.x, y: p1.y }; d2 = { x: q.x, y: p2.y }; val = Math.abs(p2.y - p1.y); }
@@ -241,7 +241,7 @@ Object.assign(COMMANDS, {
     const p = await getPoint('จุดหัวลูกศร'); if (!p) return;
     const c = await getPoint('จุดหักเส้นชี้', { base: p }); if (!c) return;
     const s = await getStr('ข้อความ (ขึ้นบรรทัดใหม่ใช้ \\n)'); if (!s) return;
-    const h = S.set.lastTH || pm(2.5), right = c.x >= p.x, dir = right ? 1 : -1, txt = s.replace(/\\n/g, '\n'), w = Math.max(...txt.split('\n').map(l => textW(l, h)));
+    const h = S.set.lastTH || pm(S.set.textMM || 2.5), right = c.x >= p.x, dir = right ? 1 : -1, txt = s.replace(/\\n/g, '\n'), w = Math.max(...txt.split('\n').map(l => textW(l, h)));
     mark();
     addEnt({ type: 'line', x1: p.x, y1: p.y, x2: c.x, y2: c.y });
     addEnt({ type: 'line', x1: c.x, y1: c.y, x2: c.x + dir * (w + h * 0.4), y2: c.y });
@@ -299,7 +299,7 @@ Object.assign(COMMANDS, {
     for (;;) {
       const a = await getPoint('จุดที่ 1 (Enter จบ)'); if (!a) return; const b = await getPoint('จุดที่ 2', { base: a }); if (!b) return;
       const mk = q => { const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), inX = q.x >= x0 && q.x <= x1, inY = q.y >= y0 && q.y <= y1;
-        const dx = q.x < x0 ? x0 - q.x : q.x - x1, dy = q.y < y0 ? y0 - q.y : q.y - y1, dir = inX ? 'h' : inY ? 'v' : (dx > dy ? 'v' : 'h'); return { type: 'dim2', k: 'lin', dir, P: [a, b, q], h: pm(S.set.txtMM), layer: curLayerEnsure('DIM', '#00ff00') }; };
+        const dx = q.x < x0 ? x0 - q.x : q.x - x1, dy = q.y < y0 ? y0 - q.y : q.y - y1, dir = inX ? 'h' : inY ? 'v' : (dx > dy ? 'v' : 'h'); return { type: 'dim2', k: 'lin', dir, P: [a, b, q], h: dimH(), layer: curLayerEnsure('DIM', '#00ff00') }; };
       const q = await getPoint('ตำแหน่งเส้นบอกระยะ (ลากขึ้นลง = แนวนอน, ซ้ายขวา = แนวตั้ง)', { base: b, rubber: false, preview: q => [mk(q)] }); if (!q) return;
       mark(); addEnt(mk(q)); redraw();
     }
@@ -312,7 +312,7 @@ Object.assign(COMMANDS, {
       const A = h1.e, B = h2.e; v = lineX({ x: A.x1, y: A.y1 }, { x: A.x2, y: A.y2 }, { x: B.x1, y: B.y1 }, { x: B.x2, y: B.y2 }); if (!v) return log('สองเส้นขนานกัน', 'e');
       p1 = h1.p; p2 = h2.p;
     } else { v = r; p1 = await getPoint('จุดบนแขนมุมที่ 1', { base: v }); if (!p1) return; p2 = await getPoint('จุดบนแขนมุมที่ 2', { base: v }); if (!p2) return; }
-    const mk = q => ({ type: 'dim2', k: 'ang', P: [v, p1, p2, q], h: pm(S.set.txtMM), layer: curLayerEnsure('DIM', '#00ff00') });
+    const mk = q => ({ type: 'dim2', k: 'ang', P: [v, p1, p2, q], h: dimH(), layer: curLayerEnsure('DIM', '#00ff00') });
     const q = await getPoint('ตำแหน่งเส้นโค้งบอกมุม', { base: v, rubber: false, preview: q => [mk(q)] }); if (!q) return;
     mark(); addEnt(mk(q));
   } },
@@ -320,7 +320,7 @@ Object.assign(COMMANDS, {
   DIMDIAMETER: { th: 'บอกเส้นผ่านศูนย์กลาง', fn: async () => radDim('dia') },
   DIMARC: { th: 'บอกความยาวส่วนโค้ง', fn: async () => {
     const h = await getEnt('เลือกส่วนโค้ง', { filter: e => e.type === 'arc' }); if (!h) return; const A = h.e;
-    const mk = q => ({ type: 'dim2', k: 'arcl', P: [{ x: A.x, y: A.y }, arcPt(A, A.a1), arcPt(A, A.a2), q], h: pm(S.set.txtMM), layer: curLayerEnsure('DIM', '#00ff00') });
+    const mk = q => ({ type: 'dim2', k: 'arcl', P: [{ x: A.x, y: A.y }, arcPt(A, A.a1), arcPt(A, A.a2), q], h: dimH(), layer: curLayerEnsure('DIM', '#00ff00') });
     const q = await getPoint('ตำแหน่งเส้นบอกความยาวโค้ง', { rubber: false, preview: q => [mk(q)] }); if (!q) return;
     mark(); addEnt(mk(q));
   } },
@@ -552,7 +552,7 @@ function corner(h1, h2, d1, d2, fillet) {
 }
 async function radDim(k) {
   const h = await getEnt('เลือกวงกลม/ส่วนโค้ง', { filter: e => e.type === 'arc' || e.type === 'circle' }); if (!h) return; const C = h.e, c = { x: C.x, y: C.y };
-  const mk = q => { const a = Math.atan2(q.y - c.y, q.x - c.x); return { type: 'dim2', k, P: [c, { x: c.x + C.r * Math.cos(a), y: c.y + C.r * Math.sin(a) }], h: pm(S.set.txtMM), layer: curLayerEnsure('DIM', '#00ff00') }; };
+  const mk = q => { const a = Math.atan2(q.y - c.y, q.x - c.x); return { type: 'dim2', k, P: [c, { x: c.x + C.r * Math.cos(a), y: c.y + C.r * Math.sin(a) }], h: dimH(), layer: curLayerEnsure('DIM', '#00ff00') }; };
   const q = await getPoint('ตำแหน่ง/ทิศของเส้นบอก', { base: c, rubber: false, preview: q => [mk(q)] }); if (!q) return;
   mark(); addEnt(mk(q));
 }
@@ -646,6 +646,139 @@ async function viewsDialog() {
   render(); await pr;
 }
 
+// ======================= ขนาดตัวอักษร =======================
+const decOpt = d => [0, 1, 2, 3, 4, 5, 6].map(i => `<option value="${i}" ${+d === i ? 'selected' : ''}>${i} ตำแหน่ง (${(1234.5678912).toFixed(i)})</option>`).join('');
+async function textSizeDialog() {
+  const s = S.set, u1 = pm(1), mmOf = h => +(h / u1).toFixed(2), lblMM = s.lbl.h > 0 ? mmOf(+s.lbl.h) : 2.0;
+  const pxOpt = [0, 10, 12, 15, 18, 22, 28, 36].map(v => `<option value="${v}" ${(s.ptPx || 0) === v ? 'selected' : ''}>${v ? v + ' px' : 'อัตโนมัติ (15)'}</option>`).join('');
+  const html = `<p class="muted">ขนาดเป็น <b>มม. บนกระดาษ</b> ที่มาตราส่วน 1:${s.scale} (1 มม. = ${fmt(u1)} ${UNIT()} ในแบบ) — ถ้าอยากให้ตัวหนังสือใหญ่ขึ้นทั้งแบบ เปลี่ยนมาตราส่วนก็ได้</p>
+    <div class="frm">
+      <label>เลขจุด / ระดับ (มม.)</label><input id="tsPt" type="number" step="0.1" min="0.1" value="${s.txtMM}">
+      <label>เลขจุดบนจอสูงสุด</label><select id="tsPx">${pxOpt}</select>
+      <label>ข้อความใหม่ (มม.)</label><input id="tsTx" type="number" step="0.1" min="0.1" value="${s.lastTH ? mmOf(s.lastTH) : (s.textMM || 2.5)}">
+      <label>ตัวเลขบอกระยะ (มม.)</label><input id="tsDm" type="number" step="0.1" min="0.1" value="${s.dimMM || s.txtMM}">
+      <label>ป้ายพิกัด N/E/EL (มม.)</label><input id="tsLb" type="number" step="0.1" min="0.1" value="${lblMM}">
+    </div>
+    <h4>ทศนิยมการแสดงผล</h4>
+    <div class="frm">
+      <label>พิกัด / ระดับ / การวัด</label><select id="tsDc">${decOpt(s.dec)}</select>
+      <label>ตัวเลขบอกระยะ</label><select id="tsDd">${decOpt(s.dimDec ?? 2)}</select>
+      <label>ป้ายพิกัด N/E/EL</label><select id="tsDl">${decOpt(+s.lbl.dec)}</select>
+    </div>
+    <h4>ปรับของที่มีอยู่แล้วด้วย</h4>
+    <div class="row" style="flex-wrap:wrap;gap:10px"><label><input type="checkbox" id="tsAT"> ข้อความ</label><label><input type="checkbox" id="tsAD" checked> ตัวเลขบอกระยะ</label><label><input type="checkbox" id="tsAL" checked> ป้ายพิกัด</label></div>
+    ${sel.size ? `<div class="row" style="margin-top:6px"><label><input type="checkbox" id="tsSel" checked> เฉพาะที่เลือกไว้ (${sel.size} ชิ้น)</label></div>` : ''}
+    <div class="row" style="margin-top:8px;gap:6px">ปรับเร็ว: <button data-f="0.5">×0.5</button><button data-f="0.8">×0.8</button><button data-f="1.25">×1.25</button><button data-f="1.5">×1.5</button><button data-f="2">×2</button></div>`;
+  const pr = UI.modal('ขนาดตัวอักษร / ทศนิยม', html, [{ label: 'ยกเลิก', value: 0 }, { label: 'ตกลง', cls: 'pri', value: 1 }]);
+  $('#modalBody').querySelectorAll('[data-f]').forEach(b => b.onclick = () => ['#tsPt', '#tsTx', '#tsDm', '#tsLb'].forEach(id => { const el = $(id); el.value = +(+el.value * +b.dataset.f).toFixed(2); }));
+  const v = id => { const x = +$(id).value; return isFinite(x) && x > 0 ? x : null; };
+  let R = null;
+  const grab = () => { R = { pt: v('#tsPt'), px: +$('#tsPx').value, tx: v('#tsTx'), dm: v('#tsDm'), lb: v('#tsLb'), aT: $('#tsAT').checked, aD: $('#tsAD').checked, aL: $('#tsAL').checked, only: !!($('#tsSel') && $('#tsSel').checked), dc: +$('#tsDc').value, dd: +$('#tsDd').value, dl: +$('#tsDl').value }; };
+  $('#modalBtns').lastChild.addEventListener('click', grab, true);
+  if (await pr !== 1 || !R) return;
+  const lblDecCh = +s.lbl.dec !== R.dl; s.dec = R.dc; s.dimDec = R.dd; s.lbl.dec = R.dl;
+  if (R.pt) s.txtMM = R.pt; s.ptPx = R.px; if (R.tx) { s.textMM = R.tx; s.lastTH = 0; } if (R.dm) s.dimMM = R.dm; if (R.lb) s.lbl.h = pm(R.lb);
+  const L = R.only ? [...sel] : S.ents, isLbl = e => e.layer === Survey.LBL_LAYER || e.grp;
+  let nT = 0, nD = 0;
+  if (R.aT || R.aD || R.aL || lblDecCh) {
+    pushUndo(); const m0 = Cmd.marked; Cmd.marked = true;
+    for (const e of L) {
+      if (R.aT && e.type === 'text' && !isLbl(e) && R.tx) { e.h = pm(R.tx); touch(e); nT++; }
+      if (R.aD && (e.type === 'dim' || e.type === 'dim2') && R.dm) { e.h = dimH(); touch(e); nD++; }
+    }
+    if (((R.aL && R.lb) || lblDecCh) && S.ents.some(isLbl)) Survey.restyleAll();
+    Cmd.marked = m0;
+  }
+  S.ents.forEach(touch); changed(); menuSync();
+  log(`ตั้งขนาดตัวอักษรแล้ว${nT ? ` · ปรับข้อความ ${nT}` : ''}${nD ? ` · ปรับบอกระยะ ${nD}` : ''}`, 'r');
+}
+
+// ======================= ส่งออกพิกัดจากโพลีไลน์ =======================
+const PLCSV_FMT = ['PNEZ', 'PENZ', 'PNE', 'PEN', 'NEZ', 'ENZ', 'NE', 'EN', 'PNEZD', 'PENZD'];
+function plcsvRows(L, o) {
+  const tol = S.set.units === 'mm' ? 0.5 : 0.0005, g = new Map(), key = (x, y) => Math.round(x / tol / 4) + ',' + Math.round(y / tol / 4);
+  for (const e of S.ents) if (e.type === 'point' && e.z !== '' && e.z != null && isFinite(e.z)) { const k = key(e.x, e.y); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
+  const zAt = p => { if (p.z != null && p.z !== '' && isFinite(p.z)) return +p.z; const bx = Math.round(p.x / tol / 4), by = Math.round(p.y / tol / 4);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const e of g.get((bx + i) + ',' + (by + j)) || []) if (Math.abs(e.x - p.x) <= tol && Math.abs(e.y - p.y) <= tol) return +e.z; return null; };
+  const f = o.toM && S.set.units === 'mm' ? 0.001 : 1, rows = []; let n = o.start, prev = null;
+  for (const it of L) {
+    const P = it.pts.slice(); if (it.closed && o.closeRep) P.push(P[0]);
+    for (const p of P) {
+      if (o.dedup && prev && Math.abs(prev.x - p.x) < 1e-9 && Math.abs(prev.y - p.y) < 1e-9) continue; prev = p;
+      const z = zAt(p), zs = z !== null ? (z * (o.toM && S.set.units === 'mm' && Math.abs(z) > 1000 ? 0.001 : 1)).toFixed(o.dec) : o.zFill;
+      const val = { P: o.prefix + n, N: (p.y * f).toFixed(o.dec), E: (p.x * f).toFixed(o.dec), Z: zs, D: it.e.layer };
+      rows.push([...o.fmt].map(c => val[c])); n++;
+    }
+  }
+  return rows;
+}
+async function plcsvDialog(L) {
+  const s = S.set, mm = s.units === 'mm', st = s.plcsv || {};
+  const html = `<div class="frm">
+      <label>รูปแบบ</label><select id="pcF">${PLCSV_FMT.map(k => `<option ${k === (st.fmt || 'PNEZ') ? 'selected' : ''}>${k}</option>`).join('')}</select>
+      <label>เลขจุดเริ่ม</label><input id="pcS" type="number" value="${st.start ?? 1}">
+      <label>คำนำหน้าเลขจุด</label><input id="pcP" value="${UI.esc(st.prefix || '')}" placeholder="เช่น P, BM (ว่างได้)">
+      <label>ทศนิยม</label><input id="pcD" type="number" min="0" max="8" value="${st.dec ?? s.dec}">
+      <label>Z ที่หาไม่พบ</label><input id="pcZ" value="${UI.esc(st.zFill ?? '')}" placeholder="ว่าง หรือใส่ค่า เช่น 0.000">
+      <label>ชื่อไฟล์</label><input id="pcN" value="${UI.esc((S.name || 'พิกัด') + '_โพลีไลน์')}">
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:10px;margin-top:6px">
+      <label><input type="checkbox" id="pcH" ${st.head ? 'checked' : ''}> แถวหัวตาราง</label>
+      <label><input type="checkbox" id="pcDu" ${st.dedup !== false ? 'checked' : ''}> ตัดจุดซ้ำที่เส้นต่อกัน</label>
+      <label><input type="checkbox" id="pcC" ${st.closeRep ? 'checked' : ''}> รูปปิด: ใส่จุดแรกซ้ำท้าย</label>
+      ${mm ? '<label><input type="checkbox" id="pcM" checked> แปลง มม. → เมตร</label>' : ''}
+      <label><input type="checkbox" id="pcPt"> สร้างจุดพิกัดในแบบด้วย</label>
+    </div>
+    <p class="muted" style="margin:6px 0 2px">Z ใช้ค่าระดับของจุดพิกัดที่อยู่ตรงจุดยอดนั้น · D = ชื่อเลเยอร์</p>
+    <div id="pcPrev"></div>`;
+  let o = null;
+  const read = () => ({ fmt: $('#pcF').value, start: parseInt($('#pcS').value, 10) || 0, prefix: $('#pcP').value.trim(), dec: Math.max(0, Math.min(8, +$('#pcD').value || 0)), zFill: $('#pcZ').value.trim(),
+    head: $('#pcH').checked, dedup: $('#pcDu').checked, closeRep: $('#pcC').checked, toM: !!($('#pcM') && $('#pcM').checked), mkPt: $('#pcPt').checked, name: $('#pcN').value.trim() || 'พิกัด' });
+  const csv = o => { const rows = plcsvRows(L, o), q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v; return { rows, text: '\ufeff' + [...(o.head ? [[...o.fmt]] : []), ...rows].map(r => r.map(q).join(',')).join('\r\n') }; };
+  const prev = () => { const x = read(), { rows } = csv(x); $('#pcPrev').innerHTML = `<div class="muted">${rows.length} จุด จาก ${L.length} เส้น</div>` + Survey.table([...x.fmt], rows.slice(0, 8)) + (rows.length > 8 ? `<div class="muted">… อีก ${rows.length - 8} แถว</div>` : ''); };
+  const pr = UI.modal('ส่งออกพิกัดจากโพลีไลน์ (CSV)', html, [{ label: 'ยกเลิก', value: 0 }, { label: 'คัดลอก', value: 2, onClick: async () => { const x = read(); try { await navigator.clipboard.writeText(csv(x).text.slice(1)); toast('คัดลอกแล้ว'); } catch (e) { toast('คัดลอกไม่ได้ในเครื่องนี้'); } return false; } },
+    { label: 'ดาวน์โหลด CSV', cls: 'pri', value: 1, onClick: () => { o = read(); } }]);
+  $('#modalBody').querySelectorAll('input,select').forEach(el => { el.oninput = prev; el.onchange = prev; });
+  prev();
+  if (await pr !== 1 || !o) return;
+  S.set.plcsv = { fmt: o.fmt, start: o.start, prefix: o.prefix, dec: o.dec, zFill: o.zFill, head: o.head, dedup: o.dedup, closeRep: o.closeRep }; IO.scheduleSave();
+  const { rows, text } = csv(o);
+  if (o.mkPt) {
+    pushUndo(); const ip = o.fmt.indexOf('P'), iz = o.fmt.indexOf('Z'); let k = 0, prevP = null;
+    for (const it of L) { const P = it.pts.slice(); if (it.closed && o.closeRep) P.push(P[0]);
+      for (const p of P) { if (o.dedup && prevP && Math.abs(prevP.x - p.x) < 1e-9 && Math.abs(prevP.y - p.y) < 1e-9) continue; prevP = p; const r = rows[k++]; if (it.closed && o.closeRep && p === P[P.length - 1] && P.length > 1) continue;
+        const z = iz >= 0 && r[iz] !== '' && isFinite(r[iz]) ? +r[iz] / (o.toM && S.set.units === 'mm' ? 0.001 : 1) : ''; addEnt({ type: 'point', x: p.x, y: p.y, z: iz >= 0 ? (r[iz] === '' ? '' : z) : '', pn: ip >= 0 ? r[ip] : String(o.prefix + (o.start + k - 1)), d: '' }); } }
+    changed(); bumpPN();
+  }
+  await IO.download(o.name.replace(/[\\/:*?"<>|]/g, '_') + '.csv', text, 'text/csv');
+  log(`ส่งออก ${rows.length} จุด (${o.fmt}) จาก ${L.length} เส้น`, 'r');
+}
+Object.assign(COMMANDS, {
+  TEXTSIZE: { th: 'ขนาดตัวอักษร / ทศนิยม', instant: true, fn: () => textSizeDialog() },
+  PLCSV: { th: 'ส่งออกพิกัดจากโพลีไลน์ (CSV)', fn: async () => {
+    const L = [], hl = () => { sel.clear(); L.forEach(o => sel.add(o.e)); redraw(); };
+    try {
+      for (;;) {
+        const n = L.reduce((a, o) => a + o.pts.length, 0);
+        const h = await getEnt(`แตะเส้นตามลำดับ (แตะใกล้ปลายที่จะเป็นจุดเริ่ม) — ได้ ${L.length} เส้น ${n} จุด · Enter = ส่งออก`, { kw: L.length ? [['R', 'กลับทิศเส้นล่าสุด(R)'], ['U', 'ยกเลิกเส้นล่าสุด(U)']] : [], filter: e => visible(e) && (e.type === 'line' || (e.type === 'pline' && !e.solid && e.pts.length >= 2)) });
+        if (!h) break;
+        if (h === 'R') { const o = L[L.length - 1]; o.pts.reverse(); if (o.closed) o.pts.unshift(o.pts.pop()); log(`กลับทิศแล้ว — เริ่มที่ E ${fmt(o.pts[0].x)} N ${fmt(o.pts[0].y)}`); continue; }
+        if (h === 'U') { L.pop(); hl(); continue; }
+        if (L.some(o => o.e === h.e)) { log('เลือกเส้นนี้ไปแล้ว', 'e'); continue; }
+        const e = h.e, closed = e.type === 'pline' && !!e.closed;
+        let pts = e.type === 'line' ? [{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }] : e.pts.map(p => ({ ...p }));
+        if (closed && pts.length > 2 && Geo.dist(pts[0], pts[pts.length - 1]) < 1e-9) pts.pop();
+        if (closed) { let k = 0; pts.forEach((p, i) => { if (Geo.dist(p, h.p) < Geo.dist(pts[k], h.p)) k = i; }); pts = [...pts.slice(k), ...pts.slice(0, k)]; }
+        else if (Geo.dist(h.p, pts[pts.length - 1]) < Geo.dist(h.p, pts[0])) pts.reverse();
+        L.push({ e, pts, closed }); hl();
+      }
+    } finally { sel.clear(); redraw(); }
+    if (!L.length) return;
+    await plcsvDialog(L);
+  } }
+});
+Object.assign(ALIAS, { TS: 'TEXTSIZE', DEC: 'TEXTSIZE', UNITS: 'TEXTSIZE', PLC: 'PLCSV', PLEX: 'PLCSV' });
+
 // ======================= ไอคอน + เมนู =======================
 Object.assign(ICONS, {
   ELLIPSE: '<ellipse cx="12" cy="12" rx="9" ry="5.5"/>',
@@ -680,6 +813,8 @@ Object.assign(ICONS, {
   FIND: '<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/><path d="M7.5 12l2.5-5 2.5 5M8.3 10.5h3.4"/>',
   STATS: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   VIEWS: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  TEXTSIZE: '<path d="M3 19l5-14 5 14M5 14h6"/><path d="M15 19l3-8 3 8M16 16h4"/>',
+  PLCSV: '<path d="M3 18l5-9 5 5 4-8"/><circle cx="3" cy="18" r="1.5"/><circle cx="8" cy="9" r="1.5"/><circle cx="13" cy="14" r="1.5"/><path d="M16 21h6M19 16v5"/>',
   IMAGE: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/>',
   IMGALPHA: '<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="3 2"/><path d="M3 19L21 5"/>',
   SELECTALL: '<rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',
@@ -709,8 +844,8 @@ TOOLS.push(
   ['วัด', ['DIST', 'วัดความยาว'], ['MEASURE', 'วัดต่อเนื่อง'], ['MBATCH', 'Batch รวม'], ['AREA', 'พื้นที่'], ['ID', 'วัดพิกัด'], ['MANGLE', 'วัดมุม'], ['MARC', 'ความยาวโค้ง'], ['MSCALE', 'ตั้งอัตราส่วน'], ['MUNITS', 'หน่วย/ความแม่นยำ'], ['MRESULT', 'ดูผลลัพธ์'], ['LIST', 'ข้อมูลวัตถุ']],
   ['เลเยอร์', ['LAYNEW', 'เลเยอร์ใหม่'], ['LAYER', 'รายการเลเยอร์'], ['LAYOFF', 'ปิดเลเยอร์'], ['LAYISO', 'ปิดอื่นๆ'], ['LAYP', 'เลเยอร์ก่อนหน้า'], ['LAYON', 'เปิดทั้งหมด'], ['LAYMCUR', 'ตั้งปัจจุบัน'], ['LAYLOCK', 'ล็อกเลเยอร์']],
   ['สี', ['COLOR', 'สี']],
-  ['งานสนาม', ['GPS', 'GPS ฉัน'], ['NAV', 'นำทางไปจุด'], ['GPSPT', 'เก็บจุด GPS'], ['LABEL', 'ป้ายพิกัด'], ['LABELPTS', 'ป้ายทุกจุด'], ['CHECK', 'ตรวจเยื้อง'], ['SETOUT', 'ตารางวางผัง'], ['STAOFF', 'ระยะตามแนว'], ['PTOFF', 'จุดจากแนว'], ['INTERS', 'จุดตัดมุม'], ['BD', 'มุม-ระยะ'], ['POINTS', 'ตารางจุด']],
-  ['เครื่องมือ', ['FIND', 'ค้นหาข้อความ'], ['TEXT', 'เพิ่มข้อความ'], ['STATS', 'สถิติ'], ['VIEWS', 'บุ๊กมาร์ก'], ['IMAGE', 'วางทับรูปภาพ'], ['IMGALPHA', 'ความจางรูป'], ['ZOOM', 'ซูมกรอบ'], ['SELECTALL', 'เลือกทั้งหมด'], ['OSNAP', 'สแนป'], ['CS', 'แปลงพิกัด'], ['SETTINGS', 'ตั้งค่า']]
+  ['งานสนาม', ['GPS', 'GPS ฉัน'], ['NAV', 'นำทางไปจุด'], ['GPSPT', 'เก็บจุด GPS'], ['LABEL', 'ป้ายพิกัด'], ['LABELPTS', 'ป้ายทุกจุด'], ['CHECK', 'ตรวจเยื้อง'], ['SETOUT', 'ตารางวางผัง'], ['STAOFF', 'ระยะตามแนว'], ['PTOFF', 'จุดจากแนว'], ['INTERS', 'จุดตัดมุม'], ['BD', 'มุม-ระยะ'], ['POINTS', 'ตารางจุด'], ['PLCSV', 'พิกัดโพลีไลน์ CSV']],
+  ['เครื่องมือ', ['FIND', 'ค้นหาข้อความ'], ['TEXT', 'เพิ่มข้อความ'], ['TEXTSIZE', 'ตัวอักษร/ทศนิยม'], ['PLCSV', 'พิกัดโพลีไลน์ CSV'], ['STATS', 'สถิติ'], ['VIEWS', 'บุ๊กมาร์ก'], ['IMAGE', 'วางทับรูปภาพ'], ['IMGALPHA', 'ความจางรูป'], ['ZOOM', 'ซูมกรอบ'], ['SELECTALL', 'เลือกทั้งหมด'], ['OSNAP', 'สแนป'], ['CS', 'แปลงพิกัด'], ['SETTINGS', 'ตั้งค่า']]
 );
 
 let menuSync = () => { };

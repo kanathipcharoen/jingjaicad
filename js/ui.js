@@ -196,6 +196,7 @@ const UI = (() => {
           <label>มาตราส่วนแบบ 1:</label><input type="number" data-k="scale" min="1" value="${s.scale}">
           <label>ขนาดสัญลักษณ์จุด (มม.)</label><input type="number" step="0.1" data-k="ptMM" value="${s.ptMM}">
           <label>ความสูงตัวเลข (มม.)</label><input type="number" step="0.1" data-k="txtMM" value="${s.txtMM}">
+          <label>ตัวอักษร / ทศนิยม</label><button id="stTs">ตั้งขนาดตัวอักษรและทศนิยมทั้งหมด…</button>
           <label>ป้ายจุด</label><div class="row">${ck('showPN', 'เลขจุด')}${ck('showZ', 'ระดับ Z')}${ck('showD', 'คำอธิบาย')}</div>
           <label>พื้นหลัง</label><select data-k="bg"><option value="dark" ${s.bg !== 'light' ? 'selected' : ''}>ดำ (แบบ CAD)</option><option value="light" ${s.bg === 'light' ? 'selected' : ''}>ขาว</option></select>
         </div>
@@ -216,6 +217,7 @@ const UI = (() => {
         s[k] = v; S.ents.forEach(touch); changed(); if (k === 'tcur' && typeof Mobile !== 'undefined') Mobile.sync();
       });
       $('#stLbl').onclick = () => Survey.lblDialog(true);
+      $('#stTs').onclick = () => runCommand('TEXTSIZE');
       b.querySelectorAll('[data-os]').forEach(el => el.onchange = () => { s.os[el.dataset.os] = el.checked; IO.scheduleSave(); });
       b.querySelectorAll('[data-i75]').forEach(el => el.onchange = () => { const v = +el.value; if (!isFinite(v)) return; s.i75[+el.dataset.i75] = v; Geo.setI75(s.i75); IO.scheduleSave(); });
       $('#stClear').onclick = async () => { if (await confirm('ล้างข้อมูล', 'ลบงานที่บันทึกอัตโนมัติในเครื่องนี้และเริ่มใหม่? (ไฟล์ .jcad ที่บันทึกไว้ไม่ได้รับผลกระทบ)')) { resetDoc(); S.set = clone(DEF); undoStack = []; redoStack = []; zoomExt(); changed(); render(); } };

@@ -200,7 +200,7 @@ Object.assign(COMMANDS, {
       addEnt({ type: 'circle', x: a.x, y: a.y, r: Math.max(tol, 1e-3), layer: SV.CHK_LAYER, color: '#888888' });
       addEnt({ type: 'text', x: a.x + h, y: a.y - h * 0.5, h, rot: 0, s: `${name}  ${(d * 1000).toFixed(0)} มม.\nΔN ${dN >= 0 ? '+' : ''}${(dN * 1000).toFixed(0)}  ΔE ${dE >= 0 ? '+' : ''}${(dE * 1000).toFixed(0)}`, ha: 0, va: 3, layer: SV.CHK_LAYER, color: col });
       Cmd.marked = false; changed();
-      rows.push([name, a.y.toFixed(3), a.x.toFixed(3), b.y.toFixed(3), b.x.toFixed(3), dN.toFixed(3), dE.toFixed(3), d.toFixed(3), Geo.toDMS(Geo.azimuth(a, b)), over ? 'เกิน' : 'ผ่าน']); cls.push(over ? 'bad' : 'ok');
+      rows.push([name, a.y.toFixed(S.set.dec), a.x.toFixed(S.set.dec), b.y.toFixed(S.set.dec), b.x.toFixed(S.set.dec), dN.toFixed(S.set.dec), dE.toFixed(S.set.dec), d.toFixed(S.set.dec), Geo.toDMS(Geo.azimuth(a, b)), over ? 'เกิน' : 'ผ่าน']); cls.push(over ? 'bad' : 'ok');
       const msg = `${name}: เยื้อง ${(d * 1000).toFixed(0)} มม. (ΔN ${(dN * 1000).toFixed(0)}, ΔE ${(dE * 1000).toFixed(0)}) — ${over ? 'เกินค่ายอมรับ' : 'ผ่าน'}`;
       log(msg, over ? 'e' : 'r'); toast(msg, 3500);
     }
@@ -227,7 +227,7 @@ Object.assign(COMMANDS, {
     if (!T.length) return log('ไม่มีจุดที่จะวางผัง', 'e');
     const rows = T.map(e => {
       const az = Geo.azimuth(st, e), d = Geo.dist(st, e), ha = ((az - azBS) % 360 + 360) % 360;
-      return [String(e.pn ?? ''), e.y.toFixed(3), e.x.toFixed(3), Geo.toDMS(az), Geo.toDMS(ha), d.toFixed(3)];
+      return [String(e.pn ?? ''), e.y.toFixed(S.set.dec), e.x.toFixed(S.set.dec), Geo.toDMS(az), Geo.toDMS(ha), d.toFixed(S.set.dec)];
     });
     const head = ['จุด', 'N', 'E', 'อะซิมุท', 'มุมราบจาก BS (ตามเข็ม)', 'ระยะราบ'];
     const r = await UI.modal('ตารางวางผัง', `<p>ตั้งกล้อง E ${fmt(st.x)} N ${fmt(st.y)} · เล็งหลัง อะซิมุท ${Geo.toDMS(azBS)} (ตั้งมุมราบ 0°00'00" ที่ BS)</p>${SV.table(head, rows)}`,

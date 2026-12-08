@@ -8,7 +8,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 const DEF = {
   units: 'm', mfac: 1, filletR: 0, chamD1: 0.5, chamD2: 0.5, crs: 'UTM47_WGS84', order: 'EN', polar: 'CAD', dec: 3, scale: 500,
-  ptMM: 1.2, txtMM: 2.0, showPN: true, showZ: true, showD: false,
+  ptMM: 1.2, txtMM: 2.0, dimMM: 2.0, textMM: 2.5, ptPx: 0, showPN: true, showZ: true, showD: false,
   bg: 'dark', aperture: IS_TOUCH ? 24 : 12, nextPN: 1, snap: true, ortho: false,
   os: { end: true, mid: true, cen: true, gcen: true, node: true, int: true, quad: false, per: true, nea: false },
   i75: Geo.getI75(), lastTH: 0,
@@ -25,6 +25,7 @@ const sel = new Set();
 let undoStack = [], redoStack = [];
 let cursorS = { x: 0, y: 0 }, hover = false, snapPt = null, lastPt = null, panMode = false;
 
+const dimH = () => pm(S.set.dimMM || S.set.txtMM);
 const pm = mm => mm * S.set.scale / 1000 * (S.set.units === 'mm' ? 1000 : 1);               // มม.บนกระดาษ → หน่วยงาน (ม.)
 const fmt = v => (+v).toFixed(S.set.dec);
 const sx = x => (x - view.x) * view.k + W / 2;
@@ -59,7 +60,7 @@ function textBox(e) { // มุมทั้ง 4 ของข้อความ 
 }
 // ส่วนประกอบเส้นบอกระยะแบบ CAD: เส้นช่วยยื่นเลยเส้นบอกระยะ, ขีดเฉียง 45°, ตัวเลขอยู่เหนือเส้นกึ่งกลาง
 function dimParts(e) {
-  const g = dimGeom(e), h = e.h || pm(S.set.txtMM), sg = e.off >= 0 ? 1 : -1, ext = h * 0.6 * sg, gap = h * 0.4 * sg, tk = h * 0.45, ov = h * 0.6;
+  const g = dimGeom(e), h = e.h || dimH(), sg = e.off >= 0 ? 1 : -1, ext = h * 0.6 * sg, gap = h * 0.4 * sg, tk = h * 0.45, ov = h * 0.6;
   const A = (p, v, f) => ({ x: p.x + v.x * f, y: p.y + v.y * f }), L = (a, b) => ({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }), lines = [];
   if (Math.abs(e.off) > Math.abs(gap)) { lines.push(L(A(g.p1, g.n, gap), A(g.d1, g.n, ext)), L(A(g.p2, g.n, gap), A(g.d2, g.n, ext))); }
   lines.push(L(A(g.d1, g.u, -ov), A(g.d2, g.u, ov)));
@@ -223,7 +224,7 @@ function drawEnt(e, color, hl) {
       ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(x - m, y); ctx.lineTo(x + m, y); ctx.moveTo(x, y - m); ctx.lineTo(x, y + m);
       ctx.moveTo(x + m * 0.6, y); ctx.arc(x, y, m * 0.6, 0, Math.PI * 2); ctx.stroke();
       // ป้ายจุดมีขนาดตามมาตราส่วนแบบ แต่ไม่เกิน 16px เพื่อไม่ให้ตัวเลขใหญ่ล้นจอเวลาซูมเข้า
-      const th0 = pm(S.set.txtMM) * view.k, th = Math.min(th0, IS_TOUCH ? 15 : 16);
+      const th0 = pm(S.set.txtMM) * view.k, th = Math.min(th0, S.set.ptPx > 0 ? S.set.ptPx : (IS_TOUCH ? 15 : 16));
       const hasPN = e.pn !== undefined && e.pn !== '', zOK = e.z !== undefined && e.z !== null && e.z !== '' && isFinite(e.z) && (hasPN || e.d || +e.z !== 0);
       if (th0 >= 6) {
         ctx.font = `${th}px ${FONT}`; ctx.textAlign = 'left';
@@ -504,7 +505,7 @@ function nextPN() { const n = S.set.nextPN; S.set.nextPN = (typeof n === 'number
 function bumpPN() { let mx = 0; for (const e of S.ents) if (e.type === 'point' && /^\d+$/.test(String(e.pn))) mx = Math.max(mx, +e.pn); if (mx >= S.set.nextPN) S.set.nextPN = mx + 1; }
 function areaInfo(pts) {
   const A = Geo.polyArea(pts), P = Geo.polyLen(pts, true);
-  return `พื้นที่ = ${A.toFixed(3)} ตร.ม.  (${Geo.raiNganWa(A)})\nเส้นรอบรูป = ${P.toFixed(3)} ม.`;
+  return `พื้นที่ = ${A.toFixed(S.set.dec)} ตร.ม.  (${Geo.raiNganWa(A)})\nเส้นรอบรูป = ${P.toFixed(S.set.dec)} ม.`;
 }
 function llText(p) { const ll = Geo.toWGS(S.set.crs, p.x, p.y); return ll ? `Lat ${ll.lat.toFixed(7)}  Lon ${ll.lon.toFixed(7)}` : ''; }
 function plinePts(e) { // จุดของวัตถุ (สำหรับพื้นที่)
@@ -675,7 +676,7 @@ const COMMANDS = {
     let r = await getNum('รัศมี หรือ [เส้นผ่านศูนย์กลาง(D)]', { base: c, allowPt: true, kw: [['D', 'เส้นผ่านศก.(D)']], preview: q => [{ type: 'circle', x: c.x, y: c.y, r: Geo.dist(c, q) }] });
     if (r === 'D') { r = await getNum('เส้นผ่านศูนย์กลาง', { base: c, allowPt: true, preview: q => [{ type: 'circle', x: c.x, y: c.y, r: Geo.dist(c, q) / 2 }] }); if (r && typeof r === 'object') r = Geo.dist(c, r) * 2; r = r / 2; }
     if (r && typeof r === 'object') r = Geo.dist(c, r);
-    if (r > 0) { mark(); addEnt({ type: 'circle', x: c.x, y: c.y, r }); log(`รัศมี ${fmt(r)}  พื้นที่ ${(Math.PI * r * r).toFixed(3)} ตร.ม.`, 'r'); }
+    if (r > 0) { mark(); addEnt({ type: 'circle', x: c.x, y: c.y, r }); log(`รัศมี ${fmt(r)}  พื้นที่ ${(Math.PI * r * r).toFixed(S.set.dec)} ตร.ม.`, 'r'); }
   } },
   ARC: { th: 'ส่วนโค้ง 3 จุด', fn: async () => {
     const a = await getPoint('จุดเริ่มโค้ง'); if (!a) return; const b = await getPoint('จุดที่สองบนโค้ง', { base: a }); if (!b) return;
@@ -697,7 +698,7 @@ const COMMANDS = {
   } },
   TEXT: { th: 'ข้อความ', fn: async () => {
     const p = await getPoint('จุดเริ่มข้อความ'); if (!p) return;
-    const dh = S.set.lastTH || pm(2.5);
+    const dh = S.set.lastTH || pm(S.set.textMM || 2.5);
     let h = await getNum(`ความสูงตัวอักษร <${fmt(dh)}>`, { base: p, def: dh, allowPt: true }); if (typeof h === 'object') h = Geo.dist(p, h);
     let r = await getNum('มุมหมุน (องศา) <0>', { base: p, def: 0, angle: true, allowPt: true }); if (typeof r === 'object') r = Geo.ang(p, r) * Geo.R2D;
     const s = await getStr('พิมพ์ข้อความ'); if (!s) return;
@@ -819,9 +820,9 @@ const COMMANDS = {
   DIST: { th: 'วัดระยะ', fn: async () => {
     const a = await getPoint('จุดที่ 1'); if (!a) return; const b = await getPoint('จุดที่ 2', { base: a }); if (!b) return;
     const mf = S.set.mfac || 1, d = Geo.dist(a, b) * mf, dE = (b.x - a.x) * mf, dN = (b.y - a.y) * mf, az = Geo.azimuth(a, b);
-    let msg = `ระยะ = ${d.toFixed(3)} ${S.set.units === 'mm' ? 'มม.' : 'ม.'}\nΔE = ${dE.toFixed(3)}  ΔN = ${dN.toFixed(3)}\nอะซิมุท = ${Geo.toDMS(az)}  (${az.toFixed(6)}°)`;
-    if (a.z !== undefined && b.z !== undefined && a.z !== '' && b.z !== '') { const dz = b.z - a.z; msg += `\nΔZ = ${dz.toFixed(3)}  ระยะลาด = ${Math.hypot(d, dz).toFixed(3)}  ความชัน = ${(d ? dz / d * 100 : 0).toFixed(2)}%`; }
-    log(msg, 'r'); toast(msg); lastPt = b; if (typeof addMeas === 'function') addMeas('ระยะ', d, `ΔE ${dE.toFixed(3)} ΔN ${dN.toFixed(3)} อะซิมุท ${Geo.toDMS(az)}`);
+    let msg = `ระยะ = ${d.toFixed(S.set.dec)} ${S.set.units === 'mm' ? 'มม.' : 'ม.'}\nΔE = ${dE.toFixed(S.set.dec)}  ΔN = ${dN.toFixed(S.set.dec)}\nอะซิมุท = ${Geo.toDMS(az)}  (${az.toFixed(6)}°)`;
+    if (a.z !== undefined && b.z !== undefined && a.z !== '' && b.z !== '') { const dz = b.z - a.z; msg += `\nΔZ = ${dz.toFixed(S.set.dec)}  ระยะลาด = ${Math.hypot(d, dz).toFixed(S.set.dec)}  ความชัน = ${(d ? dz / d * 100 : 0).toFixed(2)}%`; }
+    log(msg, 'r'); toast(msg); lastPt = b; if (typeof addMeas === 'function') addMeas('ระยะ', d, `ΔE ${dE.toFixed(S.set.dec)} ΔN ${dN.toFixed(S.set.dec)} อะซิมุท ${Geo.toDMS(az)}`);
     const Lr = Geo.dist(a, b) || 1, n = { x: -(b.y - a.y) / Lr, y: (b.x - a.x) / Lr }, mk = q => ({ type: 'dim', x1: a.x, y1: a.y, x2: b.x, y2: b.y, off: (q.x - a.x) * n.x + (q.y - a.y) * n.y, layer: 'DIM' });
     const c = await getPoint('ตำแหน่งเส้นบอกระยะ (Enter = วางบนแนววัด · Esc = ไม่วาง)', { base: b, rubber: false, preview: q => [mk(q)] });
     if (!S.layers.DIM) S.layers.DIM = { color: '#00ff00', on: true, lock: false };
@@ -839,7 +840,7 @@ const COMMANDS = {
   } },
   ID: { th: 'อ่านค่าพิกัด', fn: async () => {
     const p = await getPoint('เลือกจุด'); if (!p) return; lastPt = p;
-    let msg = `E = ${p.x.toFixed(3)}   N = ${p.y.toFixed(3)}${p.z !== undefined && p.z !== '' ? '   Z = ' + (+p.z).toFixed(3) : ''}`; const ll = llText(p); if (ll) msg += '\n' + ll;
+    let msg = `E = ${p.x.toFixed(S.set.dec)}   N = ${p.y.toFixed(S.set.dec)}${p.z !== undefined && p.z !== '' ? '   Z = ' + (+p.z).toFixed(S.set.dec) : ''}`; const ll = llText(p); if (ll) msg += '\n' + ll;
     log(msg, 'r'); toast(msg);
   } },
   LIST: { th: 'ข้อมูลวัตถุ', sel: true, fn: async () => {
@@ -848,7 +849,7 @@ const COMMANDS = {
       let s = `[${e.type}] เลเยอร์ ${e.layer}`;
       if (e.type === 'line') { const a = ptOf(e.x1, e.y1), b = ptOf(e.x2, e.y2); s += `  ยาว ${fmt(Geo.dist(a, b))}  อะซิมุท ${Geo.toDMS(Geo.azimuth(a, b))}`; }
       if (e.type === 'pline') s += `  ${e.pts.length} จุด  ยาว ${fmt(Geo.polyLen(e.pts, e.closed))}${e.closed ? '  ' + areaInfo(e.pts).replace('\n', '  ') : ''}`;
-      if (e.type === 'circle') s += `  R ${fmt(e.r)}  พื้นที่ ${(Math.PI * e.r * e.r).toFixed(3)}`;
+      if (e.type === 'circle') s += `  R ${fmt(e.r)}  พื้นที่ ${(Math.PI * e.r * e.r).toFixed(S.set.dec)}`;
       if (e.type === 'arc') s += `  R ${fmt(e.r)}  ยาวโค้ง ${fmt(e.r * Geo.normA(e.a2 - e.a1))}`;
       if (e.type === 'point') s += `  ${e.pn}  E ${fmt(e.x)} N ${fmt(e.y)} Z ${e.z} ${e.d || ''}`;
       if (e.type === 'text') s += `  "${e.s}" สูง ${fmt(e.h)}`;
@@ -907,7 +908,7 @@ const evPos = ev => { const r = cv.getBoundingClientRect(); return { x: ev.clien
 function updCursor(s) {
   cursorS = s; snapPt = wantsPoint() ? snapAt(s) : null;
   const p = snapPt || (Cmd.req ? orthoP(Cmd.req.base, s2w(s)) : s2w(s));
-  $('#coord').textContent = `E ${p.x.toFixed(3)}  N ${p.y.toFixed(3)}`;
+  $('#coord').textContent = `E ${fmt(p.x)}  N ${fmt(p.y)}`;
   if (!IS_TOUCH) $('#latlon').textContent = llText(p);
 }
 function click(s, shift) {
