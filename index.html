@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jingjai CAD</title>
+<meta name="description" content="โปรแกรมเขียนแบบและงานสำรวจ ใช้ได้ทั้งคอมและมือถือ">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16191d">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jingjai CAD">
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><img src="icons/icon.svg" alt=""><span>Jingjai CAD</span></div>
+    <div class="tb-scroll">
+      <button data-cmd="NEW" title="เริ่มงานใหม่">ใหม่</button>
+      <button data-cmd="OPEN" title="เปิดไฟล์ / นำเข้า DXF, CSV, TXT, Excel">เปิด/นำเข้า</button>
+      <button data-cmd="PASTEPTS" title="พิมพ์หรือวางค่าพิกัดหลายจุด">พิมพ์พิกัด</button>
+      <button data-cmd="SAVE" title="บันทึกไฟล์งาน (.jcad)">บันทึก</button>
+      <button data-cmd="EXPORT" title="ส่งออก DXF / CSV">ส่งออก</button>
+      <button data-cmd="PLOT" title="พิมพ์ / บันทึก PDF ตามมาตราส่วน">พิมพ์ PDF</button>
+      <span class="sep"></span>
+      <button data-cmd="UNDO" title="ย้อนกลับ (Ctrl+Z)">↶</button>
+      <button data-cmd="REDO" title="ทำซ้ำ (Ctrl+Y)">↷</button>
+      <span class="sep"></span>
+      <button data-cmd="LAYER" title="เลเยอร์">เลเยอร์</button>
+      <button data-cmd="POINTS" title="ตารางจุดพิกัด">ตารางจุด</button>
+      <button data-cmd="PROPERTIES" title="คุณสมบัติวัตถุที่เลือก">คุณสมบัติ</button>
+      <button data-cmd="CS" title="แปลงระบบพิกัด">แปลงพิกัด</button>
+      <button data-cmd="SETTINGS" title="ตั้งค่า">ตั้งค่า</button>
+      <button data-cmd="HELP" title="รายการคำสั่ง">คำสั่ง ?</button>
+    </div>
+  </header>
+
+  <nav id="toolbar"></nav>
+
+  <main id="viewport">
+    <canvas id="cv"></canvas>
+    <div id="toast" hidden></div>
+    <div id="viewbtns">
+      <button data-cmd="ZE" title="ซูมดูทั้งหมด">⤢</button>
+      <button data-cmd="ZIN" title="ซูมเข้า">＋</button>
+      <button data-cmd="ZOUT" title="ซูมออก">－</button>
+    </div>
+  </main>
+
+  <aside id="panel" hidden>
+    <div class="panel-head"><b id="panelTitle"></b><button id="panelClose" aria-label="ปิด">✕</button></div>
+    <div id="panelBody"></div>
+  </aside>
+
+  <footer id="cmdbar">
+    <div id="history"></div>
+    <div class="cmdrow">
+      <span id="prompt">คำสั่ง:</span>
+      <input id="cmdin" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter" placeholder="พิมพ์คำสั่ง หรือ ค่าพิกัด E,N">
+      <div id="kw"></div>
+      <button id="btnEnter" class="pri" title="Enter">✓</button>
+      <button id="btnEsc" title="ยกเลิก (Esc)">✕</button>
+    </div>
+    <div id="status">
+      <span id="coord">E 0.000  N 0.000</span>
+      <span id="latlon"></span>
+      <button id="stSnap" class="tog on" title="สแนป (F3)">SNAP</button>
+      <button id="stOrtho" class="tog" title="ออร์โธ (F8)">ORTHO</button>
+      <button id="stPan" class="tog" title="ลากเพื่อเลื่อนภาพ (เมาส์ซ้าย)">✋</button>
+      <select id="stLayer" title="เลเยอร์ปัจจุบัน"></select>
+      <button id="stScale" title="มาตราส่วนแบบ">1:500</button>
+    </div>
+  </footer>
+</div>
+
+<div id="modal" hidden><div class="modal-box"><div class="modal-head"><b id="modalTitle"></b><button id="modalClose">✕</button></div><div id="modalBody"></div><div id="modalBtns"></div></div></div>
+<div id="printArea"></div>
+<input type="file" id="fileIn" hidden accept=".dxf,.csv,.txt,.xyz,.pnt,.xlsx,.xls,.jcad,.json">
+
+<script src="js/geo.js?v=1"></script>
+<script src="js/dxf.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+<script src="js/io.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
