@@ -8,11 +8,12 @@ const IO = (() => {
   async function getK(k) { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction(ST).objectStore(ST).get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
   let saveT = 0;
   function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(() => put('current', docJSON()).catch(e => console.warn(e)), 700); }
-  const docJSON = () => JSON.stringify({ app: 'JingjaiCAD', v: 1, name: S.name, ents: S.ents, layers: S.layers, cur: S.cur, nid: S.nid, set: S.set, view: { ...view } });
+  const docJSON = () => JSON.stringify({ app: 'JingjaiCAD', v: 1, name: S.name, ents: S.ents, layers: S.layers, cur: S.cur, nid: S.nid, set: S.set, view: { ...view }, imgs: S.imgs, views: S.views, meas: S.meas });
   function loadDoc(o, keepView) {
     S.ents = Array.isArray(o.ents) ? o.ents : []; S.layers = o.layers && Object.keys(o.layers).length ? o.layers : { '0': { color: '#ffffff', on: true, lock: false } };
     S.cur = o.cur in S.layers ? o.cur : Object.keys(S.layers)[0]; S.nid = o.nid || (S.ents.length + 1); S.name = o.name || 'งานใหม่';
-    if (o.set) { S.set = { ...clone(DEF), ...o.set, os: { ...DEF.os, ...(o.set.os || {}) } }; }
+    if (o.set) { S.set = { ...clone(DEF), ...o.set, os: { ...DEF.os, ...(o.set.os || {}) }, lbl: { ...DEF.lbl, ...(o.set.lbl || {}) } }; }
+    S.imgs = o.imgs || {}; S.views = o.views || []; S.meas = o.meas || [];
     Geo.setI75(S.set.i75 || DEF.i75); sel.clear(); undoStack = []; redoStack = [];
     $('#stSnap').classList.toggle('on', S.set.snap); $('#stOrtho').classList.toggle('on', S.set.ortho);
     if (o.view && keepView) Object.assign(view, o.view); else zoomExt();
@@ -237,7 +238,7 @@ const IO = (() => {
     upd();
   }
   function buildSVG(o) {
-    const N = o.scale, f = 1000 / N, M = 10, tb = o.frame ? 18 : 0;
+    const N = o.scale, f = 1000 / N / (S.set.units === 'mm' ? 1000 : 1), M = 10, tb = o.frame ? 18 : 0;
     const dx0 = M, dy0 = M, dw = o.pw - 2 * M, dh = o.ph - 2 * M - tb;
     let c; if (o.area === 'view') c = { x: view.x, y: view.y }; else { const e = o.area === 'sel' ? extents([...sel]) : extents(); c = e ? { x: (e[0] + e[2]) / 2, y: (e[1] + e[3]) / 2 } : { x: view.x, y: view.y }; }
     const X = x => +(dx0 + dw / 2 + (x - c.x) * f).toFixed(3), Y = y => +(dy0 + dh / 2 - (y - c.y) * f).toFixed(3);
@@ -268,7 +269,7 @@ const IO = (() => {
           break;
         }
         case 'text': txt(e.x, e.y, e.s, e.h, e.rot, e.ha, e.va, k); break;
-        case 'dim': for (const x of explodeEnt(e)) drawE({ ...x, color: e.color, layer: e.layer }); break;
+        default: if (EXT[e.type] && EXT[e.type].svg) { const r = EXT[e.type].svg(e, X, Y, f, k); if (r) out.push(r); } else for (const x of (explodeEnt(e) || [])) drawE({ ...x, color: e.color, layer: e.layer }); break;
       }
     };
     for (const e of S.ents) { if (!visible(e)) continue; const b = bb(e); if (b[2] < W0 || b[0] > W1 || b[3] < H0 || b[1] > H1) continue; drawE(e); }

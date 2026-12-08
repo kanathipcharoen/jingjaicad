@@ -247,7 +247,13 @@ const DXF = (() => {
           break;
         }
         case 'text': text(e); break;
-        case 'dim': for (const x of (opt.explode ? opt.explode(e) : [])) { if (x.type === 'line') { head('LINE', x); w(10, x.x1); w(20, x.y1); w(30, 0.0); w(11, x.x2); w(21, x.y2); w(31, 0.0); } else if (x.type === 'text') text(x); } break;
+        default: for (const x of (opt.explode ? (opt.explode(e) || []) : [])) {
+          if (x.type === 'line') { head('LINE', x); w(10, x.x1); w(20, x.y1); w(30, 0.0); w(11, x.x2); w(21, x.y2); w(31, 0.0); }
+          else if (x.type === 'text') text(x);
+          else if (x.type === 'circle') { head('CIRCLE', x); w(10, x.x); w(20, x.y); w(30, 0.0); w(40, x.r); }
+          else if (x.type === 'arc') { head('ARC', x); w(10, x.x); w(20, x.y); w(30, 0.0); w(40, x.r); w(50, Geo.normA(x.a1) * 180 / Math.PI); w(51, Geo.normA(x.a2) * 180 / Math.PI); }
+          else if (x.type === 'pline' && x.solid && x.pts.length === 3) { const [a, b, c] = x.pts; head('SOLID', x); w(10, a.x); w(20, a.y); w(30, 0.0); w(11, b.x); w(21, b.y); w(31, 0.0); w(12, c.x); w(22, c.y); w(32, 0.0); w(13, c.x); w(23, c.y); w(33, 0.0); }
+        } break;
       }
     }
     w(0, 'ENDSEC'); w(0, 'EOF');
