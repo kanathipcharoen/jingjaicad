@@ -7,13 +7,13 @@ const FONT = '"Leelawadee UI","Noto Sans Thai","Sarabun",Tahoma,sans-serif';
 const clone = o => JSON.parse(JSON.stringify(o));
 
 const DEF = {
-  crs: 'UTM47_WGS84', order: 'EN', polar: 'CAD', dec: 3, scale: 500,
+  units: 'm', crs: 'UTM47_WGS84', order: 'EN', polar: 'CAD', dec: 3, scale: 500,
   ptMM: 1.2, txtMM: 2.0, showPN: true, showZ: true, showD: false,
   bg: 'dark', aperture: IS_TOUCH ? 24 : 12, nextPN: 1, snap: true, ortho: false,
-  os: { end: true, mid: true, cen: true, node: true, int: true, quad: false, per: true, nea: false },
+  os: { end: true, mid: true, cen: true, gcen: true, node: true, int: true, quad: false, per: true, nea: false },
   i75: Geo.getI75(), lastTH: 0,
   tcur: IS_TOUCH, gpsAvg: 5, chkTol: 0.05,
-  lbl: { order: 'NE', z: true, pn: false, dec: 3, h: 0, color: '#ffff00', leader: true, prefix: true }
+  lbl: { order: 'NE', z: true, pn: false, dec: 3, h: 0, color: '#ffff00', leader: true, prefix: true, arrow: true, zname: 'EL' }
 };
 const S = { ents: [], layers: {}, cur: '0', nid: 1, set: clone(DEF), name: 'งานใหม่' };
 function resetDoc() { S.ents = []; S.layers = { '0': { color: '#ffffff', on: true, lock: false } }; S.cur = '0'; S.nid = 1; S.name = 'งานใหม่'; }
@@ -25,7 +25,7 @@ const sel = new Set();
 let undoStack = [], redoStack = [];
 let cursorS = { x: 0, y: 0 }, hover = false, snapPt = null, lastPt = null, panMode = false;
 
-const pm = mm => mm * S.set.scale / 1000;               // มม.บนกระดาษ → หน่วยงาน (ม.)
+const pm = mm => mm * S.set.scale / 1000 * (S.set.units === 'mm' ? 1000 : 1);               // มม.บนกระดาษ → หน่วยงาน (ม.)
 const fmt = v => (+v).toFixed(S.set.dec);
 const sx = x => (x - view.x) * view.k + W / 2;
 const sy = y => H / 2 - (y - view.y) * view.k;
@@ -55,6 +55,18 @@ function textBox(e) { // มุมทั้ง 4 ของข้อความ 
   const c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0);
   return [[x0, bot], [x0 + w, bot], [x0 + w, top], [x0, top]]
     .map(([u, v]) => ({ x: e.x + u * c - v * s, y: e.y + u * s + v * c }));
+}
+// ส่วนประกอบเส้นบอกระยะแบบ CAD: เส้นช่วยยื่นเลยเส้นบอกระยะ, ขีดเฉียง 45°, ตัวเลขอยู่เหนือเส้นกึ่งกลาง
+function dimParts(e) {
+  const g = dimGeom(e), h = e.h || pm(S.set.txtMM), sg = e.off >= 0 ? 1 : -1, ext = h * 0.6 * sg, gap = h * 0.4 * sg, tk = h * 0.45, ov = h * 0.6;
+  const A = (p, v, f) => ({ x: p.x + v.x * f, y: p.y + v.y * f }), L = (a, b) => ({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }), lines = [];
+  if (Math.abs(e.off) > Math.abs(gap)) { lines.push(L(A(g.p1, g.n, gap), A(g.d1, g.n, ext)), L(A(g.p2, g.n, gap), A(g.d2, g.n, ext))); }
+  lines.push(L(A(g.d1, g.u, -ov), A(g.d2, g.u, ov)));
+  const tv = { x: (g.u.x + g.n.x) * 0.7071, y: (g.u.y + g.n.y) * 0.7071 };
+  lines.push(L(A(g.d1, tv, -tk), A(g.d1, tv, tk)), L(A(g.d2, tv, -tk), A(g.d2, tv, tk)));
+  let a = Math.atan2(g.u.y, g.u.x), nn = g.n; if (a > Math.PI / 2 + 1e-9 || a <= -Math.PI / 2 + 1e-9) { a += Math.PI; nn = { x: -g.n.x, y: -g.n.y }; }
+  const m = { x: (g.d1.x + g.d2.x) / 2 + nn.x * h * 0.35, y: (g.d1.y + g.d2.y) / 2 + nn.y * h * 0.35 };
+  return { lines, text: { x: m.x, y: m.y, h, rot: a, va: 1, s: e.txt || Number(g.L).toFixed(S.set.dimDec ?? 2) } };
 }
 function dimGeom(e) {
   const p1 = { x: e.x1, y: e.y1 }, p2 = { x: e.x2, y: e.y2 }, L = Geo.dist(p1, p2) || 1e-9;
@@ -200,7 +212,7 @@ function drawEnt(e, color, hl) {
     case 'pline': {
       if (e.pts.length < 2) break; ctx.beginPath(); ctx.moveTo(sx(e.pts[0].x), sy(e.pts[0].y));
       for (let i = 1; i < e.pts.length; i++) ctx.lineTo(sx(e.pts[i].x), sy(e.pts[i].y));
-      if (e.closed) ctx.closePath(); if (e.fill) { ctx.globalAlpha = 0.15; ctx.fill(); ctx.globalAlpha = 1; } ctx.stroke(); break;
+      if (e.closed) ctx.closePath(); if (e.solid) ctx.fill(); else if (e.fill) { ctx.globalAlpha = 0.15; ctx.fill(); ctx.globalAlpha = 1; } ctx.stroke(); break;
     }
     case 'circle': ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), Math.max(0.5, e.r * view.k), 0, Math.PI * 2); ctx.stroke(); break;
     case 'arc': ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), Math.max(0.5, e.r * view.k), -e.a1, -e.a2, true); ctx.stroke(); break;
@@ -222,22 +234,15 @@ function drawEnt(e, color, hl) {
     }
     case 'text': if (!drawTextW(e.x, e.y, e.s, e.h, e.rot, e.ha, e.va) && hl) { const B = textBox(e); ctx.beginPath(); B.forEach((q, i) => i ? ctx.lineTo(sx(q.x), sy(q.y)) : ctx.moveTo(sx(q.x), sy(q.y))); ctx.closePath(); ctx.stroke(); } break;
     case 'dim': {
-      const g = dimGeom(e), sg = e.off >= 0 ? 1 : -1, ext = pm(1.5) * sg, gap = pm(0.8) * sg, tk = pm(1.0);
-      const L = (a, b) => { ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(b.x), sy(b.y)); };
-      const add = (p, v, f) => ({ x: p.x + v.x * f, y: p.y + v.y * f });
-      ctx.beginPath();
-      if (Math.abs(e.off) > Math.abs(gap)) { L(add(g.p1, g.n, gap), add(g.d1, g.n, ext)); L(add(g.p2, g.n, gap), add(g.d2, g.n, ext)); }
-      L(add(g.d1, g.u, -pm(1)), add(g.d2, g.u, pm(1)));
-      const tv = { x: (g.u.x + g.n.x) * 0.7071, y: (g.u.y + g.n.y) * 0.7071 };
-      L(add(g.d1, tv, -tk), add(g.d1, tv, tk)); L(add(g.d2, tv, -tk), add(g.d2, tv, tk)); ctx.stroke();
-      let a = Math.atan2(g.u.y, g.u.x); let nn = g.n; if (a > Math.PI / 2 + 1e-9 || a <= -Math.PI / 2 + 1e-9) { a += Math.PI; nn = { x: -g.n.x, y: -g.n.y }; }
-      const mid = { x: (g.d1.x + g.d2.x) / 2 + nn.x * pm(0.6), y: (g.d1.y + g.d2.y) / 2 + nn.y * pm(0.6) };
-      drawTextW(mid.x, mid.y, e.txt || Number(g.L).toFixed(S.set.dimDec ?? 2), pm(S.set.txtMM), a, 1, 1);
+      const D = dimParts(e); ctx.beginPath(); for (const l of D.lines) { ctx.moveTo(sx(l.x1), sy(l.y1)); ctx.lineTo(sx(l.x2), sy(l.y2)); } ctx.stroke();
+      drawTextW(D.text.x, D.text.y, D.text.s, D.text.h, D.text.rot, 1, D.text.va);
       break;
     }
   }
 }
+let lastViewKey = '';
 function draw() {
+  { const vk = view.x + ',' + view.y + ',' + view.k + ',' + W + ',' + H; if (vk !== lastViewKey) { lastViewKey = vk; if (wantsPoint() && (hover || (typeof tcurOn === 'function' && tcurOn()))) snapPt = snapAt(cursorS); } }
   rafP = false;
   const dark = S.set.bg !== 'light';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = dark ? '#0e1013' : '#ffffff'; ctx.fillRect(0, 0, W, H);
@@ -300,8 +305,8 @@ function drawSnapMark(p) {
 
 // ======================= สแนป =======================
 let snapOnce = null;   // สแนปครั้งเดียว (override แบบ CAD: พิมพ์ END/MID/INT... หรือกดจากเมนูสแนป)
-const OS_NAMES = { end: 'ปลายเส้น', mid: 'กึ่งกลาง', cen: 'ศูนย์กลาง', node: 'จุด', int: 'จุดตัด', per: 'ตั้งฉาก', quad: 'จตุภาค', nea: 'ใกล้สุด' };
-const OS_CODES = { END: 'end', ENDP: 'end', MID: 'mid', CEN: 'cen', NOD: 'node', NODE: 'node', INT: 'int', PER: 'per', QUA: 'quad', QUAD: 'quad', NEA: 'nea' };
+const OS_NAMES = { node: 'จุด', end: 'ปลายเส้น', int: 'จุดตัด', cen: 'ศูนย์กลาง', gcen: 'กลางรูป', mid: 'กึ่งกลาง', per: 'ตั้งฉาก', quad: 'จตุภาค', nea: 'ใกล้สุด' };
+const OS_CODES = { GCE: 'gcen', GCEN: 'gcen', END: 'end', ENDP: 'end', MID: 'mid', CEN: 'cen', NOD: 'node', NODE: 'node', INT: 'int', PER: 'per', QUA: 'quad', QUAD: 'quad', NEA: 'nea' };
 function snapAt(s) {
   if (!S.set.snap && !snapOnce) return null;
   const p = s2w(s), tol = S.set.aperture * (snapOnce ? 1.6 : 1) / view.k, os = snapOnce ? { [snapOnce]: true } : S.set.os, base = Cmd.req && Cmd.req.base;
@@ -318,6 +323,7 @@ function snapAt(s) {
         if (os.mid) add({ x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2 }, 'mid'); break;
       case 'pline': {
         const P = e.pts; if (os.end) P.forEach(q => add(q, 'end'));
+        if (os.gcen && P.length >= 3 && P.length <= 400 && (e.closed || Geo.dist(P[0], P[P.length - 1]) < 1e-9)) { const g = polyCentroid(P); if (g) add(g, 'gcen'); }
         if (os.mid) for (const pr of prims(e)) add({ x: (pr.a.x + pr.b.x) / 2, y: (pr.a.y + pr.b.y) / 2 }, 'mid'); break;
       }
       case 'circle': case 'arc':
@@ -339,12 +345,13 @@ function snapAt(s) {
     if (r && r.u >= -1e-9 && r.u <= 1 + 1e-9) add({ x: r.x, y: r.y }, 'per');
   }
   if (cands.length) {
-    const pri = { node: 0, end: 0, int: 0, cen: 1, quad: 1, mid: 1, per: 2 };
+    const pri = { node: -2, end: 0, int: 0, cen: 0, gcen: 0, quad: 1, mid: 1, per: 2 };
     cands.sort((a, b) => (a.d - b.d) + (pri[a.kind] - pri[b.kind]) * tol * 0.25); return cands[0];
   }
   if (os.nea) { let best = null; for (const e of near) for (const pr of prims(e)) { const r = nearPrim(pr, p); if (r.d <= tol && (!best || r.d < best.d)) best = { x: r.q.x, y: r.q.y, kind: 'nea', d: r.d }; } return best; }
   return null;
 }
+function polyCentroid(P) { let A = 0, cx = 0, cy = 0; const n = P.length, o = P[0]; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], c = (a.x - o.x) * (b.y - o.y) - (b.x - o.x) * (a.y - o.y); A += c; cx += (a.x - o.x + b.x - o.x) * c; cy += (a.y - o.y + b.y - o.y) * c; } if (Math.abs(A) < 1e-12) return null; return { x: o.x + cx / (3 * A), y: o.y + cy / (3 * A) }; }
 function orthoP(base, p) { if (!S.set.ortho || !base) return p; return Math.abs(p.x - base.x) >= Math.abs(p.y - base.y) ? { x: p.x, y: base.y } : { x: base.x, y: p.y }; }
 const wantsPoint = () => Cmd.req && (Cmd.req.kind === 'point' || Cmd.req.kind === 'number');
 function curPick() { if (!Cmd.req) return null; if (snapPt) return snapPt; return orthoP(Cmd.req.base, s2w(cursorS)); }
@@ -392,7 +399,7 @@ function request(r) {
   return new Promise((res, rej) => {
     r.resolve = v => { if (Cmd.req === r) { Cmd.req = null; setKeywords([]); } snapPt = null; setSnapOnce(null); res(v); mSync(); };
     r.reject = e => { if (Cmd.req === r) { Cmd.req = null; setKeywords([]); } snapPt = null; setSnapOnce(null); rej(e); mSync(); };
-    Cmd.req = r; setPrompt(r.prompt + ':'); setKeywords(r.kw); redraw(); mSync();
+    Cmd.req = r; setPrompt(r.prompt + ':'); setKeywords(r.kw); if ((r.kind === 'point' || r.kind === 'number') && S.set.tcur && IS_TOUCH) snapPt = snapAt(cursorS); redraw(); mSync();
   });
 }
 // kw: [['U','ย้อน(U)'], ...]
@@ -620,9 +627,8 @@ function explodeEnt(e) {
   const base = { layer: e.layer, color: e.color };
   if (e.type === 'pline') return prims(e).map(s => ({ type: 'line', ...base, x1: s.a.x, y1: s.a.y, x2: s.b.x, y2: s.b.y }));
   if (e.type === 'dim') {
-    const g = dimGeom(e), o = prims(e).map(s => ({ type: 'line', ...base, x1: s.a.x, y1: s.a.y, x2: s.b.x, y2: s.b.y }));
-    let a = Math.atan2(g.u.y, g.u.x), nn = g.n; if (a > Math.PI / 2 + 1e-9 || a <= -Math.PI / 2 + 1e-9) { a += Math.PI; nn = { x: -g.n.x, y: -g.n.y }; }
-    o.push({ type: 'text', ...base, x: (g.d1.x + g.d2.x) / 2 + nn.x * pm(0.6), y: (g.d1.y + g.d2.y) / 2 + nn.y * pm(0.6), h: pm(S.set.txtMM), rot: a, ha: 1, va: 1, s: e.txt || g.L.toFixed(S.set.dimDec ?? 2) });
+    const D = dimParts(e), o = D.lines.map(l => ({ type: 'line', ...base, ...l }));
+    o.push({ type: 'text', ...base, x: D.text.x, y: D.text.y, h: D.text.h, rot: D.text.rot, ha: 1, va: 1, s: D.text.s });
     return o;
   }
   return null;
@@ -696,7 +702,8 @@ const COMMANDS = {
       const a = await getPoint('จุดที่ 1 ของระยะ (Enter จบ)'); if (!a) return; const b = await getPoint('จุดที่ 2', { base: a }); if (!b) return;
       const mk = q => { const L = Geo.dist(a, b) || 1, n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }; return { type: 'dim', x1: a.x, y1: a.y, x2: b.x, y2: b.y, off: (q.x - a.x) * n.x + (q.y - a.y) * n.y }; };
       const c = await getPoint('ตำแหน่งเส้นบอกระยะ', { base: b, rubber: false, preview: q => [mk(q)] }); if (!c) return;
-      mark(); addEnt(mk(c)); redraw();
+      if (!S.layers.DIM) S.layers.DIM = { color: '#00ff00', on: true, lock: false };
+      mark(); addEnt({ ...mk(c), layer: 'DIM' }); redraw();
     }
   } },
   MOVE: { th: 'ย้าย', sel: true, fn: async () => {
@@ -806,9 +813,13 @@ const COMMANDS = {
   DIST: { th: 'วัดระยะ', fn: async () => {
     const a = await getPoint('จุดที่ 1'); if (!a) return; const b = await getPoint('จุดที่ 2', { base: a }); if (!b) return;
     const d = Geo.dist(a, b), dE = b.x - a.x, dN = b.y - a.y, az = Geo.azimuth(a, b);
-    let msg = `ระยะ = ${d.toFixed(3)} ม.\nΔE = ${dE.toFixed(3)}  ΔN = ${dN.toFixed(3)}\nอะซิมุท = ${Geo.toDMS(az)}  (${az.toFixed(6)}°)`;
+    let msg = `ระยะ = ${d.toFixed(3)} ${S.set.units === 'mm' ? 'มม.' : 'ม.'}\nΔE = ${dE.toFixed(3)}  ΔN = ${dN.toFixed(3)}\nอะซิมุท = ${Geo.toDMS(az)}  (${az.toFixed(6)}°)`;
     if (a.z !== undefined && b.z !== undefined && a.z !== '' && b.z !== '') { const dz = b.z - a.z; msg += `\nΔZ = ${dz.toFixed(3)}  ระยะลาด = ${Math.hypot(d, dz).toFixed(3)}  ความชัน = ${(d ? dz / d * 100 : 0).toFixed(2)}%`; }
     log(msg, 'r'); toast(msg); lastPt = b;
+    const Lr = d || 1, n = { x: -(b.y - a.y) / Lr, y: (b.x - a.x) / Lr }, mk = q => ({ type: 'dim', x1: a.x, y1: a.y, x2: b.x, y2: b.y, off: (q.x - a.x) * n.x + (q.y - a.y) * n.y, layer: 'DIM' });
+    const c = await getPoint('ตำแหน่งเส้นบอกระยะ (Enter = วางบนแนววัด · Esc = ไม่วาง)', { base: b, rubber: false, preview: q => [mk(q)] });
+    if (!S.layers.DIM) S.layers.DIM = { color: '#00ff00', on: true, lock: false };
+    mark(); addEnt(c ? mk(c) : { ...mk(a), off: 0 }); redraw();
   } },
   AREA: { th: 'วัดพื้นที่', fn: async () => {
     const p0 = await getPoint('จุดแรก หรือ [เลือกวัตถุ(O)]', { kw: [['O', 'เลือกวัตถุ(O)']] }); if (!p0) return;
@@ -992,7 +1003,11 @@ function endPtr(ev, cancel) {
   if (!gest) return;
   if (gest.mode === 'pinch') { if (!ptrs.size) gest = null; else gest = { mode: 'none' }; redraw(); return; }
   if (!cancel) {
-    if (gest.mode === 'tc' && !gest.moved && Date.now() - gest.t0 < 500) { cursorS = { ...gest.s0 }; click(gest.s0, false); }
+    if (gest.mode === 'tc' && !gest.moved && Date.now() - gest.t0 < 500) {
+      if (wantsPoint() && Math.hypot(gest.s0.x - cursorS.x, gest.s0.y - cursorS.y) > 34) { updCursor({ ...gest.s0 }); toast(snapPt ? `เล็งที่ ${OS_NAMES[snapPt.kind] || ''} — แตะซ้ำที่เดิม หรือกด 📍 เพื่อปักจุด` : 'แตะซ้ำที่เดิม หรือกด 📍 เพื่อปักจุด (ลากนิ้วเพื่อขยับเคอร์เซอร์)', 2200); }
+      else if (wantsPoint()) clickAtCursor();
+      else { cursorS = { ...gest.s0 }; click(gest.s0, false); }
+    }
     else if (gest.mode === 'twin' && Math.hypot(gest.s1.x - gest.w0.x, gest.s1.y - gest.w0.y) > 4) windowSelect(gest.w0, gest.s1, false);
     else if (gest.mode === 'tap') click(gest.touch ? gest.s0 : s, gest.shift);
     else if (gest.mode === 'window' && gest.s1 && Math.hypot(gest.s1.x - gest.s0.x, gest.s1.y - gest.s0.y) > 4) windowSelect(gest.s0, gest.s1, gest.shift);

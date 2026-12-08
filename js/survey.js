@@ -13,44 +13,58 @@ const Survey = (() => {
     for (const e of S.ents) if (e.type === 'point') { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
     return best;
   }
-  function lblText(p, e) {
-    const o = L(), d = +o.dec, z = (p.z !== undefined && p.z !== '' && p.z !== null) ? p.z : (e && e.z !== '' && e.z !== undefined ? e.z : '');
-    const N = (o.prefix ? 'N ' : '') + p.y.toFixed(d), E = (o.prefix ? 'E ' : '') + p.x.toFixed(d);
-    const out = [];
-    if (o.pn && e && e.pn !== '' && e.pn !== undefined) out.push((o.prefix ? 'จุด ' : '') + e.pn);
+  function lblVals(p, e) {
+    const z = (p.z !== undefined && p.z !== '' && p.z !== null) ? p.z : (e && e.z !== '' && e.z !== undefined ? e.z : '');
+    return { z, pn: e && e.pn !== '' && e.pn !== undefined ? String(e.pn) : '' };
+  }
+  function lblText(p, e, v) {
+    const o = L(), d = +o.dec; v = v || lblVals(p, e);
+    const pre = k => o.prefix ? k + ': ' : '';
+    const N = pre('N') + p.y.toFixed(d), E = pre('E') + p.x.toFixed(d), out = [];
+    if (o.pn && v.pn) out.push(pre('P') + v.pn);
     if (o.order === 'EN') out.push(E, N); else out.push(N, E);
-    if (o.z && z !== '' && isFinite(z)) out.push((o.prefix ? 'Z ' : '') + (+z).toFixed(d));
+    if (o.z && v.z !== '' && isFinite(v.z)) out.push(pre(o.zname || 'EL') + (+v.z).toFixed(d));
     return out.join('\n');
   }
-  function mkLabel(p, c, s, h) {
-    const n = s.split('\n').length, right = c.x >= p.x - 1e-9, col = L().color, out = [];
-    const t = { type: 'text', x: c.x, y: c.y, h, rot: 0, s, ha: right ? 0 : 2, va: 3, layer: LBL_LAYER, color: col };
-    if (L().leader && Math.hypot(c.x - p.x, c.y - p.y) > h * 0.6) {
-      const w = Math.max(...s.split('\n').map(ln => textW(ln, h)));
-      out.push({ type: 'line', x1: p.x, y1: p.y, x2: c.x, y2: c.y, layer: LBL_LAYER, color: col });
-      out.push({ type: 'line', x1: c.x, y1: c.y, x2: c.x + (right ? w : -w), y2: c.y, layer: LBL_LAYER, color: col });
-      t.y = c.y + 0.3 * h + h + (n - 1) * 1.4 * h;   // ข้อความวางเหนือเส้นใต้
-    } else if (c.y < p.y) t.y = c.y + h + (n - 1) * 1.4 * h;
+  let gid = 0;
+  // ป้ายแบบ CAD: ลูกศรชี้จุด → เส้นชี้ → เส้นบ่า → ข้อความใต้ปลายเส้นบ่า
+  function mkLabel(p, c, s, h, v) {
+    const o = L(), right = c.x >= p.x - 1e-9, dir = right ? 1 : -1, col = o.color, out = [], g = 'L' + Date.now().toString(36) + (gid++);
+    const base = { layer: LBL_LAYER, color: col, grp: g };
+    const t = { type: 'text', ...base, x: c.x, y: c.y, h, rot: 0, s, ha: right ? 0 : 2, va: 3, lb: 'tx', lz: v ? v.z : '', lpn: v ? v.pn : '' };
+    const len = Math.hypot(c.x - p.x, c.y - p.y);
+    if (o.leader && len > h * 0.6) {
+      const sh = h * 2.5;
+      out.push({ type: 'line', ...base, lb: 'ld', x1: p.x, y1: p.y, x2: c.x, y2: c.y });
+      out.push({ type: 'line', ...base, lb: 'sh', x1: c.x, y1: c.y, x2: c.x + dir * sh, y2: c.y });
+      t.x = c.x + dir * sh; t.y = c.y - h * 0.35;
+      if (o.arrow) {
+        const ux = (p.x - c.x) / len, uy = (p.y - c.y) / len, al = Math.min(h * 0.9, len * 0.4), aw = al * 0.33;
+        const bx = p.x - ux * al, by = p.y - uy * al;
+        out.push({ type: 'pline', ...base, lb: 'ar', closed: true, solid: true, pts: [{ x: p.x, y: p.y }, { x: bx - uy * aw, y: by + ux * aw }, { x: bx + uy * aw, y: by - ux * aw }] });
+      }
+    }
     out.push(t); return out;
   }
-  const defPos = (p, h) => ({ x: p.x + h * 1.2, y: p.y + h * 1.2 });
+  const defPos = (p, h) => ({ x: p.x + h * 1.5, y: p.y - h * 1.5 });
 
   async function lblDialog(applyBtn = true) {
     const o = L(), auto = pm(2.0);
     const sw = ['#ffff00', '#ff3b30', '#00e676', '#00b0ff', '#ff9100', '#ff40ff', '#ffffff', '#000000'];
     const html = `<div class="frm">
       <label>ลำดับ</label><select id="lbOrd"><option value="NE" ${o.order !== 'EN' ? 'selected' : ''}>N แล้ว E</option><option value="EN" ${o.order === 'EN' ? 'selected' : ''}>E แล้ว N</option></select>
-      <label>แสดง</label><div class="row"><label><input type="checkbox" id="lbPn" ${o.pn ? 'checked' : ''}> เลขจุด</label><label><input type="checkbox" id="lbZ" ${o.z ? 'checked' : ''}> ระดับ Z</label><label><input type="checkbox" id="lbPre" ${o.prefix ? 'checked' : ''}> คำนำหน้า N/E</label><label><input type="checkbox" id="lbLd" ${o.leader ? 'checked' : ''}> เส้นชี้</label></div>
+      <label>แสดง</label><div class="row"><label><input type="checkbox" id="lbPn" ${o.pn ? 'checked' : ''}> เลขจุด</label><label><input type="checkbox" id="lbZ" ${o.z ? 'checked' : ''}> ระดับ Z</label><label><input type="checkbox" id="lbPre" ${o.prefix ? 'checked' : ''}> คำนำหน้า N: E:</label><label><input type="checkbox" id="lbLd" ${o.leader ? 'checked' : ''}> เส้นชี้</label><label><input type="checkbox" id="lbAr" ${o.arrow ? 'checked' : ''}> หัวลูกศร</label></div>
+      <label>ชื่อค่าระดับ</label><select id="lbZn">${['EL', 'Z', 'H', 'RL'].map(k => `<option ${k === (o.zname || 'EL') ? 'selected' : ''}>${k}</option>`).join('')}</select>
       <label>ทศนิยม</label><input type="number" id="lbDec" min="0" max="6" value="${o.dec}">
       <label>ความสูงตัวอักษร (ม.)</label><input type="number" id="lbH" step="0.05" min="0" value="${o.h > 0 ? o.h : ''}" placeholder="อัตโนมัติ ${auto.toFixed(2)} (2 มม. ที่ 1:${S.set.scale})">
       <label>สี</label><div class="row"><input type="color" id="lbCol" value="${o.color}">${sw.map(c => `<button class="sw" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>
       </div><div class="muted" id="lbPrev" style="white-space:pre;font-family:monospace;margin-top:8px"></div>`;
-    const read = () => ({ order: $('#lbOrd').value, pn: $('#lbPn').checked, z: $('#lbZ').checked, prefix: $('#lbPre').checked, leader: $('#lbLd').checked, dec: Math.max(0, Math.min(6, +$('#lbDec').value || 0)), h: Math.max(0, +$('#lbH').value || 0), color: $('#lbCol').value });
+    const read = () => ({ order: $('#lbOrd').value, pn: $('#lbPn').checked, z: $('#lbZ').checked, prefix: $('#lbPre').checked, leader: $('#lbLd').checked, arrow: $('#lbAr').checked, zname: $('#lbZn').value, dec: Math.max(0, Math.min(6, +$('#lbDec').value || 0)), h: Math.max(0, +$('#lbH').value || 0), color: $('#lbCol').value });
     const btns = [{ label: 'ยกเลิก', value: null }];
     if (applyBtn) btns.push({ label: 'ใช้กับป้ายที่มีอยู่ทั้งหมด', value: 'all', onClick: () => { S.set.lbl = read(); } });
     btns.push({ label: 'ตกลง', cls: 'pri', value: 'ok', onClick: () => { S.set.lbl = read(); } });
     const pr = UI.modal('ตั้งค่าป้ายพิกัด', html, btns);
-    const upd = () => { const sv = S.set.lbl; S.set.lbl = read(); $('#lbPrev').textContent = 'ตัวอย่าง:\n' + lblText({ x: 712345.678, y: 1523456.789, z: 12.345 }, { pn: 'P1', z: 12.345 }); $('#lbPrev').style.color = S.set.lbl.color; S.set.lbl = sv; };
+    const upd = () => { const sv = S.set.lbl; S.set.lbl = read(); $('#lbPrev').textContent = 'ตัวอย่าง:\n' + lblText({ x: 501.463, y: 1005.430, z: 8.814 }, { pn: 'P1', z: 8.814 }); $('#lbPrev').style.color = S.set.lbl.color; S.set.lbl = sv; };
     $('#modalBody').querySelectorAll('input,select').forEach(el => el.oninput = el.onchange = upd);
     $('#modalBody').querySelectorAll('.sw').forEach(b => b.onclick = () => { $('#lbCol').value = b.dataset.c; upd(); });
     upd();
@@ -60,15 +74,20 @@ const Survey = (() => {
     return r;
   }
   function restyleAll() {
-    const h = lblH(), col = L().color, E = S.ents.filter(e => e.layer === LBL_LAYER); let n = 0; mark();
-    const unders = E.filter(e => e.type === 'line' && Math.abs(e.y1 - e.y2) < 1e-9);
-    for (const t of E.filter(e => e.type === 'text')) {
-      const lines = String(t.s).split('\n'), nl = lines.length, oldBot = t.y - (nl - 1) * 1.4 * t.h - t.h;
-      const u = unders.find(l => Math.abs(l.x1 - t.x) < 1e-6 && l.y1 <= oldBot + 1e-6 && oldBot - l.y1 < t.h);
-      t.h = h; t.color = col; touch(t); n++;
-      if (u) { t.y = u.y1 + 0.3 * h + h + (nl - 1) * 1.4 * h; const w = Math.max(...lines.map(s => textW(s, h))); u.x2 = u.x1 + (t.ha === 2 ? -w : w); }
+    const h = lblH(), col = L().color; let n = 0; mark();
+    const groups = {};
+    for (const e of S.ents) if (e.layer === LBL_LAYER) { if (e.grp) (groups[e.grp] = groups[e.grp] || []).push(e); else if (e.type === 'text') { e.h = h; e.color = col; touch(e); n++; } else { e.color = col; touch(e); } }
+    for (const [g, list] of Object.entries(groups)) {
+      const t = list.find(e => e.lb === 'tx'), ld = list.find(e => e.lb === 'ld'); if (!t) continue;
+      if (list.filter(e => e.lb === 'tx').length > 1) { list.forEach(e => { e.color = col; if (e.type === 'text') e.h = h; touch(e); }); n++; continue; }
+      let p, c;
+      if (ld) { p = { x: ld.x1, y: ld.y1 }; c = { x: ld.x2, y: ld.y2 }; }
+      else { p = c = { x: t.x, y: t.y }; }
+      const v = { z: t.lz ?? '', pn: t.lpn ?? '' };
+      const nw = ld ? mkLabel(p, c, lblText(p, null, v), h, v) : [{ ...t, h, color: col }];
+      const set = new Set(list); S.ents = S.ents.filter(e => !set.has(e)); list.forEach(e => sel.delete(e));
+      nw.forEach(addEnt); n++;
     }
-    E.forEach(e => { e.color = col; touch(e); });
     changed(); log(`ปรับป้ายพิกัด ${n} ป้าย (สูง ${fmt(h)} ม. สี ${col})`, 'r');
   }
 
@@ -129,7 +148,7 @@ const Survey = (() => {
     const P = alignPts(h.e); sel.clear(); sel.add(h.e); redraw(); return { e: h.e, P, len: Geo.polyLen(P, false) };
   }
 
-  return { LBL_LAYER, CHK_LAYER, ensureLayer, lblH, ptInfo, lblText, mkLabel, defPos, lblDialog, restyleAll, parsePNList, csvDownload, table, hz, alignPts, staOff, ptAt, fmtSta, parseSta, pickAlign };
+  return { LBL_LAYER, CHK_LAYER, ensureLayer, lblH, ptInfo, lblVals, lblText, mkLabel, defPos, lblDialog, restyleAll, parsePNList, csvDownload, table, hz, alignPts, staOff, ptAt, fmtSta, parseSta, pickAlign };
 })();
 
 Object.assign(COMMANDS, {
@@ -139,12 +158,12 @@ Object.assign(COMMANDS, {
       const p = await getPoint('จิ้มจุดที่ต้องการแสดงพิกัด หรือพิมพ์ #เลขจุด (Enter จบ)', { kw: [['S', '⚙ ตั้งค่าป้าย(S)']] });
       if (p === 'S') { await SV.lblDialog(); continue; }
       if (!p) break;
-      const e = SV.ptInfo(p), s = SV.lblText(p, e), h = SV.lblH();
+      const e = SV.ptInfo(p), v = SV.lblVals(p, e), s = SV.lblText(p, e, v), h = SV.lblH();
       log(s.replace(/\n/g, '   '), 'r');
-      const q = await getPoint('ตำแหน่งวางป้าย (Enter = วางข้างจุด)', { base: p, rubber: false, kw: [['S', '⚙ ตั้งค่า(S)']], preview: c => SV.mkLabel(p, c, s, h) });
+      const q = await getPoint('ตำแหน่งวางป้าย (Enter = วางข้างจุด)', { base: p, rubber: false, kw: [['S', '⚙ ตั้งค่า(S)']], preview: c => SV.mkLabel(p, c, s, h, v) });
       if (q === 'S') { await SV.lblDialog(); continue; }
       SV.ensureLayer(SV.LBL_LAYER, S.set.lbl.color);
-      mark(); SV.mkLabel(p, q || SV.defPos(p, h), SV.lblText(p, e), h).forEach(addEnt); Cmd.marked = false; changed();
+      mark(); SV.mkLabel(p, q || SV.defPos(p, h), SV.lblText(p, e, v), h, v).forEach(addEnt); Cmd.marked = false; changed();
     }
   } },
   LABELPTS: { th: 'ป้ายพิกัดหลายจุด', sel: true, fn: async () => {
@@ -161,7 +180,7 @@ Object.assign(COMMANDS, {
     if (pts.length > 300 && !(await UI.confirm('ป้ายพิกัด', `สร้างป้าย ${pts.length} จุด?`))) return;
     const st = await SV.lblDialog(false); if (!st) return;
     SV.ensureLayer(SV.LBL_LAYER, S.set.lbl.color); const h = SV.lblH(); mark();
-    for (const e of pts) SV.mkLabel(e, SV.defPos(e, h), SV.lblText(e, e), h).forEach(addEnt);
+    for (const e of pts) { const v = SV.lblVals(e, e); SV.mkLabel(e, SV.defPos(e, h), SV.lblText(e, e, v), h, v).forEach(addEnt); }
     changed(); log(`สร้างป้ายพิกัด ${pts.length} จุด (เลเยอร์ ${SV.LBL_LAYER})`, 'r');
   } },
   LABELSET: { th: 'ตั้งค่า/ปรับป้ายพิกัด', instant: true, fn: () => Survey.lblDialog(true) },

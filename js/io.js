@@ -72,6 +72,7 @@ const IO = (() => {
     for (const [n, L] of Object.entries(r.layers)) if (!S.layers[n]) S.layers[n] = L;
     for (const e of r.ents) addEnt(e);
     if (asNew && r.layers['0']) S.cur = '0';
+    if (asNew && r.units === 'mm') { S.set.units = 'mm'; S.set.dimDec = 0; S.set.scale = 100; log('แบบนี้ใช้หน่วย มม. — ตั้งหน่วยแบบเป็น มม. มาตราส่วน 1:100 ให้แล้ว (เปลี่ยนได้ในตั้งค่า)'); } else if (asNew && r.units === 'm') S.set.units = 'm';
     const st = Object.entries(r.stats).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${v}`).join(', ');
     const sk = Object.entries(r.skipped).map(([k, v]) => `${k} ${v}`).join(', ');
     log(`นำเข้า DXF ${name}: ${r.ents.length} วัตถุ (${st})`, 'r'); if (sk) log(`ข้ามที่ยังไม่รองรับ: ${sk}`);
@@ -254,7 +255,7 @@ const IO = (() => {
       const k = col(e);
       switch (e.type) {
         case 'line': out.push(`<line x1="${X(e.x1)}" y1="${Y(e.y1)}" x2="${X(e.x2)}" y2="${Y(e.y2)}" stroke="${k}"/>`); break;
-        case 'pline': out.push(`<${e.closed ? 'polygon' : 'polyline'} points="${e.pts.map(p => X(p.x) + ',' + Y(p.y)).join(' ')}" stroke="${k}" fill="none"/>`); break;
+        case 'pline': out.push(`<${e.closed ? 'polygon' : 'polyline'} points="${e.pts.map(p => X(p.x) + ',' + Y(p.y)).join(' ')}" stroke="${k}" fill="${e.solid ? k : 'none'}"/>`); break;
         case 'circle': out.push(`<circle cx="${X(e.x)}" cy="${Y(e.y)}" r="${(e.r * f).toFixed(3)}" stroke="${k}" fill="none"/>`); break;
         case 'arc': { const a = arcPt(e, e.a1), b = arcPt(e, e.a2), span = Geo.normA(e.a2 - e.a1); out.push(`<path d="M${X(a.x)} ${Y(a.y)} A${(e.r * f).toFixed(3)} ${(e.r * f).toFixed(3)} 0 ${span > Math.PI ? 1 : 0} 0 ${X(b.x)} ${Y(b.y)}" stroke="${k}" fill="none"/>`); break; }
         case 'point': {

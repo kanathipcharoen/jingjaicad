@@ -162,7 +162,8 @@ const DXF = (() => {
         default: skipped[e.type] = (skipped[e.type] || 0) + 1; stats[e.type]--;
       }
     }
-    return { layers, ents, stats, skipped };
+    const iu = +((text.slice(0, 200000).match(/\$INSUNITS\s*\r?\n\s*70\s*\r?\n\s*(\d+)/) || [])[1] || 0);
+    return { layers, ents, stats, skipped, units: { 4: 'mm', 5: 'cm', 6: 'm' }[iu] || '' };
   }
   function get(e, c, d) { for (const [k, v] of e.g) if (k === c) return v; return d; }
   function pushPoly(V, closed, P, base, out) {
@@ -229,7 +230,8 @@ const DXF = (() => {
     for (const e of doc.ents) {
       switch (e.type) {
         case 'line': head('LINE', e); w(10, e.x1); w(20, e.y1); w(30, 0.0); w(11, e.x2); w(21, e.y2); w(31, 0.0); break;
-        case 'pline': head('POLYLINE', e); w(66, 1); w(10, 0.0); w(20, 0.0); w(30, 0.0); w(70, e.closed ? 1 : 0);
+        case 'pline': if (e.solid && e.pts.length === 3) { const [a, b, c] = e.pts; head('SOLID', e); w(10, a.x); w(20, a.y); w(30, 0.0); w(11, b.x); w(21, b.y); w(31, 0.0); w(12, c.x); w(22, c.y); w(32, 0.0); w(13, c.x); w(23, c.y); w(33, 0.0); break; }
+          head('POLYLINE', e); w(66, 1); w(10, 0.0); w(20, 0.0); w(30, 0.0); w(70, e.closed ? 1 : 0);
           for (const p of e.pts) { w(0, 'VERTEX'); w(8, e.layer); w(10, p.x); w(20, p.y); w(30, 0.0); } w(0, 'SEQEND'); w(8, e.layer); break;
         case 'circle': head('CIRCLE', e); w(10, e.x); w(20, e.y); w(30, 0.0); w(40, e.r); break;
         case 'arc': head('ARC', e); w(10, e.x); w(20, e.y); w(30, 0.0); w(40, e.r); w(50, Geo.normA(e.a1) * 180 / Math.PI); w(51, Geo.normA(e.a2) * 180 / Math.PI); break;
