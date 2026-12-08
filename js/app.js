@@ -11,7 +11,9 @@ const DEF = {
   ptMM: 1.2, txtMM: 2.0, showPN: true, showZ: true, showD: false,
   bg: 'dark', aperture: IS_TOUCH ? 24 : 12, nextPN: 1, snap: true, ortho: false,
   os: { end: true, mid: true, cen: true, node: true, int: true, quad: false, per: true, nea: false },
-  i75: Geo.getI75(), lastTH: 0
+  i75: Geo.getI75(), lastTH: 0,
+  tcur: IS_TOUCH, gpsAvg: 5, chkTol: 0.05,
+  lbl: { order: 'NE', z: true, pn: false, dec: 3, h: 0, color: '#ffff00', leader: true, prefix: true }
 };
 const S = { ents: [], layers: {}, cur: '0', nid: 1, set: clone(DEF), name: 'งานใหม่' };
 function resetDoc() { S.ents = []; S.layers = { '0': { color: '#ffffff', on: true, lock: false } }; S.cur = '0'; S.nid = 1; S.name = 'งานใหม่'; }
@@ -206,12 +208,14 @@ function drawEnt(e, color, hl) {
       const x = sx(e.x), y = sy(e.y), m = Math.max(3, Math.min(14, pm(S.set.ptMM) * view.k / 2));
       ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(x - m, y); ctx.lineTo(x + m, y); ctx.moveTo(x, y - m); ctx.lineTo(x, y + m);
       ctx.moveTo(x + m * 0.6, y); ctx.arc(x, y, m * 0.6, 0, Math.PI * 2); ctx.stroke();
-      const th = pm(S.set.txtMM) * view.k;
-      if (th >= 7) {
+      // ป้ายจุดมีขนาดตามมาตราส่วนแบบ แต่ไม่เกิน 16px เพื่อไม่ให้ตัวเลขใหญ่ล้นจอเวลาซูมเข้า
+      const th0 = pm(S.set.txtMM) * view.k, th = Math.min(th0, IS_TOUCH ? 15 : 16);
+      const hasPN = e.pn !== undefined && e.pn !== '', zOK = e.z !== undefined && e.z !== null && e.z !== '' && isFinite(e.z) && (hasPN || e.d || +e.z !== 0);
+      if (th0 >= 6) {
         ctx.font = `${th}px ${FONT}`; ctx.textAlign = 'left';
-        if (S.set.showPN && e.pn !== undefined && e.pn !== '') { ctx.textBaseline = 'bottom'; ctx.fillText(e.pn, x + m * 0.8, y - m * 0.2); }
+        if (S.set.showPN && hasPN) { ctx.textBaseline = 'bottom'; ctx.fillText(e.pn, x + m * 0.8, y - m * 0.2); }
         let yy = y + m * 0.2; ctx.textBaseline = 'top';
-        if (S.set.showZ && e.z !== undefined && e.z !== null && e.z !== '' && isFinite(e.z)) { ctx.globalAlpha = .8; ctx.fillText((+e.z).toFixed(S.set.dec), x + m * 0.8, yy); yy += th * 1.2; ctx.globalAlpha = 1; }
+        if (S.set.showZ && zOK) { ctx.globalAlpha = .8; ctx.fillText((+e.z).toFixed(S.set.dec), x + m * 0.8, yy); yy += th * 1.2; ctx.globalAlpha = 1; }
         if (S.set.showD && e.d) { ctx.globalAlpha = .7; ctx.fillText(e.d, x + m * 0.8, yy); ctx.globalAlpha = 1; }
       }
       break;
@@ -251,14 +255,17 @@ function draw() {
   if (r && r.base && cp && (r.kind === 'point' || r.kind === 'number') && r.rubber !== false) {
     ctx.strokeStyle = dark ? '#d0d0d0' : '#333'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx(r.base.x), sy(r.base.y)); ctx.lineTo(sx(cp.x), sy(cp.y)); ctx.stroke(); ctx.setLineDash([]);
   }
-  if (gest && gest.mode === 'window' && gest.s1) {
-    const a = gest.s0, b = gest.s1, cross = b.x < a.x;
+  if (gest && (gest.mode === 'window' || gest.mode === 'twin') && gest.s1) {
+    const a = gest.w0 || gest.s0, b = gest.s1, cross = b.x < a.x;
     ctx.fillStyle = cross ? 'rgba(60,200,90,.12)' : 'rgba(60,120,255,.12)'; ctx.strokeStyle = cross ? '#4ccf6a' : '#4d8dff';
     ctx.setLineDash(cross ? [5, 4] : []); ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.setLineDash([]);
   }
   if (snapPt) drawSnapMark(snapPt);
-  if (!IS_TOUCH && hover && !panMode) {
-    const c = dark ? 'rgba(230,230,230,.85)' : 'rgba(20,20,20,.85)', x = Math.round(cursorS.x) + .5, y = Math.round(cursorS.y) + .5, L = 40, pb = 4;
+  if (typeof Mobile !== 'undefined') Mobile.beforeCursor(ctx);
+  const tc = typeof Mobile !== 'undefined' && Mobile.cursorOn();
+  if ((!IS_TOUCH && hover && !panMode) || tc) {
+    const c = dark ? 'rgba(230,230,230,.85)' : 'rgba(20,20,20,.85)', x = Math.round(cursorS.x) + .5, y = Math.round(cursorS.y) + .5, L = tc ? 60 : 40, pb = tc ? 7 : 4;
+    if (tc) { ctx.strokeStyle = dark ? 'rgba(0,0,0,.7)' : 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - L, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - L); ctx.lineTo(x, y + L); ctx.stroke(); }
     ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - L, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - L); ctx.lineTo(x, y + L); ctx.stroke();
     if (!r || r.kind === 'select' || r.kind === 'entity') ctx.strokeRect(x - pb, y - pb, pb * 2, pb * 2);
   }
@@ -272,6 +279,7 @@ function draw() {
   const px = nice * view.k; ctx.save(); ctx.translate(52, H - 18); ctx.strokeStyle = ctx.fillStyle = dark ? '#c9d1d9' : '#333'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, 0); ctx.lineTo(px, 0); ctx.lineTo(px, -4); ctx.stroke();
   ctx.font = `11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(`${+nice.toPrecision(3)} ม.`, px / 2, -5); ctx.restore();
+  if (typeof Mobile !== 'undefined') Mobile.afterDraw(ctx);
 }
 function drawSnapMark(p) {
   const x = sx(p.x), y = sy(p.y), m = IS_TOUCH ? 9 : 7; ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.beginPath();
@@ -286,14 +294,17 @@ function drawSnapMark(p) {
     case 'nea': ctx.moveTo(x - m, y - m); ctx.lineTo(x + m, y - m); ctx.lineTo(x - m, y + m); ctx.lineTo(x + m, y + m); ctx.closePath(); break;
   }
   ctx.stroke();
-  const names = { end: 'ปลายเส้น', mid: 'กึ่งกลาง', cen: 'จุดศูนย์กลาง', node: 'จุด', int: 'จุดตัด', quad: 'จตุภาค', per: 'ตั้งฉาก', nea: 'ใกล้สุด' };
+  const names = OS_NAMES;
   ctx.font = `11px ${FONT}`; ctx.fillStyle = '#ffd400'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(names[p.kind] || '', x + m + 4, y + m + 2);
 }
 
 // ======================= สแนป =======================
+let snapOnce = null;   // สแนปครั้งเดียว (override แบบ CAD: พิมพ์ END/MID/INT... หรือกดจากเมนูสแนป)
+const OS_NAMES = { end: 'ปลายเส้น', mid: 'กึ่งกลาง', cen: 'ศูนย์กลาง', node: 'จุด', int: 'จุดตัด', per: 'ตั้งฉาก', quad: 'จตุภาค', nea: 'ใกล้สุด' };
+const OS_CODES = { END: 'end', ENDP: 'end', MID: 'mid', CEN: 'cen', NOD: 'node', NODE: 'node', INT: 'int', PER: 'per', QUA: 'quad', QUAD: 'quad', NEA: 'nea' };
 function snapAt(s) {
-  if (!S.set.snap) return null;
-  const p = s2w(s), tol = S.set.aperture / view.k, os = S.set.os, base = Cmd.req && Cmd.req.base;
+  if (!S.set.snap && !snapOnce) return null;
+  const p = s2w(s), tol = S.set.aperture * (snapOnce ? 1.6 : 1) / view.k, os = snapOnce ? { [snapOnce]: true } : S.set.os, base = Cmd.req && Cmd.req.base;
   const cands = [], near = [];
   const add = (q, kind) => { const d = Geo.dist(p, q); if (d <= tol) cands.push({ x: q.x, y: q.y, z: q.z, kind, d }); };
   for (const e of S.ents) {
@@ -379,9 +390,9 @@ function setKeywords(list) {
 }
 function request(r) {
   return new Promise((res, rej) => {
-    r.resolve = v => { if (Cmd.req === r) { Cmd.req = null; setKeywords([]); } snapPt = null; res(v); };
-    r.reject = e => { if (Cmd.req === r) { Cmd.req = null; setKeywords([]); } snapPt = null; rej(e); };
-    Cmd.req = r; setPrompt(r.prompt + ':'); setKeywords(r.kw); redraw();
+    r.resolve = v => { if (Cmd.req === r) { Cmd.req = null; setKeywords([]); } snapPt = null; setSnapOnce(null); res(v); mSync(); };
+    r.reject = e => { if (Cmd.req === r) { Cmd.req = null; setKeywords([]); } snapPt = null; setSnapOnce(null); rej(e); mSync(); };
+    Cmd.req = r; setPrompt(r.prompt + ':'); setKeywords(r.kw); redraw(); mSync();
   });
 }
 // kw: [['U','ย้อน(U)'], ...]
@@ -401,9 +412,11 @@ async function yesNo(prompt, def = 'N') {
   return ((r || def).toUpperCase().startsWith('Y'));
 }
 function cancelCmd() { if (Cmd.req) Cmd.req.reject(new Cancel()); }
+function findPN(pn) { pn = String(pn).trim().toLowerCase(); for (let i = S.ents.length - 1; i >= 0; i--) { const e = S.ents[i]; if (e.type === 'point' && String(e.pn).toLowerCase() === pn) return e; } return null; }
 
 function parseCoord(txt, base) {
   let s = txt.trim().replace(/\s+/g, ''); if (!s) return null;
+  if (s[0] === '#') { const e = findPN(s.slice(1)); if (!e) { log(`ไม่พบจุดเลข ${s.slice(1)}`, 'e'); return null; } return { x: e.x, y: e.y, ...(e.z !== '' && e.z !== undefined ? { z: +e.z } : {}), pn: e.pn }; }
   let rel = false; if (s[0] === '@') { rel = true; s = s.slice(1); if (!s) return base ? { ...base } : null; }
   const ref = rel ? (base || lastPt || { x: 0, y: 0 }) : { x: 0, y: 0 };
   if (s.includes('<')) {
@@ -429,6 +442,7 @@ function submit(txt) {
   const up = txt.toUpperCase();
   const kw = kwCodes(r.kw).find(k => k === up);
   if (kw) return r.resolve(kw);
+  if ((r.kind === 'point' || (r.kind === 'number' && r.allowPt)) && OS_CODES[up]) { setSnapOnce(OS_CODES[up]); return; }
   if (!txt) return r.resolve(r.kind === 'number' && r.def !== undefined ? r.def : null);
   if (r.kind === 'point' || (r.kind === 'number' && r.allowPt)) {
     const p = parseCoord(txt, r.base);
@@ -447,22 +461,29 @@ function runByName(t) { const n = resolveAlias(t); if (COMMANDS[n]) runCommand(n
 async function runCommand(name) {
   const def = COMMANDS[name]; if (!def) return;
   if (def.instant) { try { await def.fn(); } catch (e) { if (!(e instanceof Cancel)) { console.error(e); log('ผิดพลาด: ' + e.message, 'e'); } } return; }
-  if (Cmd.req) { cancelCmd(); await new Promise(r => setTimeout(r, 0)); }
-  const id = ++Cmd.run; Cmd.active = name; Cmd.marked = false; Cmd.pre = sel.size > 0 && def.sel; if (!def.sel) { sel.clear(); }
+  // กดปุ่มคำสั่งเดิมซ้ำระหว่างกำลังเลือกวัตถุ = กด Enter (ยืนยันการเลือก)
+  if (Cmd.active === name && Cmd.req && Cmd.req.kind === 'select') { submit(''); return; }
+  if (Cmd.req) { const keep = [...sel]; cancelCmd(); await new Promise(r => setTimeout(r, 0)); if (def.sel) keep.forEach(e => S.ents.includes(e) && sel.add(e)); }
+  const id = ++Cmd.run; Cmd.active = name; Cmd.marked = false; Cmd.pre = sel.size > 0 && def.sel; if (!def.sel && !def.keepSel) { sel.clear(); }
   if (!def.norepeat) Cmd.last = name;
   log(`คำสั่ง: ${name}${def.th ? '  (' + def.th + ')' : ''}`);
   document.querySelectorAll('#toolbar button').forEach(b => b.classList.toggle('active', b.dataset.cmd === name));
-  try { await def.fn(); }
+  uiSync();
+  let ok = false;
+  try { await def.fn(); ok = true; }
   catch (e) { if (e instanceof Cancel) log('*ยกเลิก*'); else { console.error(e); log('ผิดพลาด: ' + e.message, 'e'); } }
   finally {
     if (Cmd.run === id) {
       Cmd.active = null; Cmd.req = null; setPrompt('คำสั่ง:'); setKeywords([]); snapPt = null;
-      if (def.sel) sel.clear();
+      if (def.sel && ok) sel.clear();
       document.querySelectorAll('#toolbar button.active').forEach(b => b.classList.remove('active'));
       if (Cmd.marked) changed(); else redraw();
+      uiSync();
     }
   }
 }
+let mSyncT = 0; function mSync() { if (!mSyncT) mSyncT = setTimeout(() => { mSyncT = 0; if (typeof Mobile !== 'undefined') Mobile.sync(); }, 0); }
+function uiSync() { if (typeof Mobile !== 'undefined') Mobile.sync(); if (typeof UI !== 'undefined') UI.selChanged(); }
 
 // ======================= เครื่องมือช่วยคำสั่ง =======================
 const ptOf = (x, y) => ({ x, y });
@@ -877,7 +898,7 @@ function click(s, shift) {
   const r = Cmd.req, tol = S.set.aperture / view.k, p = s2w(s);
   if (r) {
     if (r.kind === 'point' || r.kind === 'number') { const q = snapPt ? { x: snapPt.x, y: snapPt.y, ...(snapPt.z !== undefined ? { z: snapPt.z } : {}) } : orthoP(r.base, p); lastPt = q; return r.resolve(q); }
-    if (r.kind === 'select') { const e = hitTest(p, tol); if (e) { if (shift) sel.delete(e); else sel.add(e); setPrompt(`${r.prompt}: (เลือกแล้ว ${sel.size})`); redraw(); } return; }
+    if (r.kind === 'select') { const e = hitTest(p, tol); if (e) { if (shift || sel.has(e)) sel.delete(e); else sel.add(e); setPrompt(`${r.prompt}: (เลือกแล้ว ${sel.size})`); redraw(); uiSync(); } else log('ไม่พบวัตถุตรงนั้น — เลื่อนเคอร์เซอร์ให้ทับเส้น'); return; }
     if (r.kind === 'entity') { const e = hitTest(p, tol, r.filter || editable); if (e) return r.resolve({ e, p }); log('ไม่พบวัตถุตรงนั้น'); return; }
     return;
   }
@@ -886,15 +907,19 @@ function click(s, shift) {
   const e = hitTest(p, tol);
   if (e) { if (shift && sel.has(e)) sel.delete(e); else sel.add(e); }
   else if (!shift) sel.clear();
-  redraw(); if (typeof UI !== 'undefined') UI.selChanged();
+  redraw(); uiSync();
 }
 function gripEdit(g) {
   COMMANDS.__GRIP = { th: 'แก้ไขด้วยกริป', norepeat: true, sel: false, fn: async () => {
     const p = await getPoint('ตำแหน่งใหม่ของกริป (Esc ยกเลิก)', { base: g.g, preview: q => { const t = clone(g.e); grips(t)[g.i].set(q); return [t]; } });
     if (!p) return; mark(); grips(g.e)[g.i].set(p); touch(g.e);
   } };
-  const keep = [...sel]; runCommand('__GRIP').then(() => { keep.forEach(e => S.ents.includes(e) && sel.add(e)); redraw(); });
+  COMMANDS.__GRIP.keepSel = true;
+  const keep = [...sel]; runCommand('__GRIP').then(() => { keep.forEach(e => S.ents.includes(e) && sel.add(e)); redraw(); uiSync(); });
 }
+const tcurOn = () => !!S.set.tcur;   // โหมดเคอร์เซอร์ลากแบบเมาส์ (มือถือ)
+function clampS(p) { return { x: Math.max(2, Math.min(W - 2, p.x)), y: Math.max(2, Math.min(H - 2, p.y)) }; }
+function clickAtCursor() { click(cursorS, false); }
 function windowSelect(s0, s1, remove) {
   const a = s2w(s0), b = s2w(s1), R = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)], cross = s1.x < s0.x;
   const inR = q => q.x >= R[0] && q.x <= R[2] && q.y >= R[1] && q.y <= R[3];
@@ -913,7 +938,7 @@ function windowSelect(s0, s1, remove) {
     if (hit) { if (remove) sel.delete(e); else sel.add(e); n++; }
   }
   if (Cmd.req && Cmd.req.kind === 'select') setPrompt(`${Cmd.req.prompt}: (เลือกแล้ว ${sel.size})`);
-  redraw(); if (typeof UI !== 'undefined') UI.selChanged();
+  redraw(); uiSync();
 }
 cv.addEventListener('pointerdown', ev => {
   ev.preventDefault(); try { cv.setPointerCapture(ev.pointerId); } catch { }
@@ -925,6 +950,10 @@ cv.addEventListener('pointerdown', ev => {
     if (ev.button === 1 || (ev.button === 0 && panMode)) gest = { mode: 'pan', s0: s, v0: { ...view } };
     else if (ev.button === 2) { gest = null; submit(Cmd.req ? '' : ''); }
     else gest = { mode: 'tap', s0: s, shift: ev.shiftKey };
+  } else if (tcurOn() && !panMode) {
+    // โหมดเคอร์เซอร์: ลากนิ้วเดียว = เลื่อนเคอร์เซอร์ (ไม่บังตำแหน่ง), แตะเฉยๆ = คลิกตรงนิ้ว
+    gest = { mode: 'tc', s0: s, c0: { ...cursorS }, t0: Date.now(), moved: false, touch: true };
+    lpTimer = setTimeout(() => { if (gest && gest.mode === 'tc' && !gest.moved && (!Cmd.req || Cmd.req.kind === 'select')) { gest.mode = 'twin'; gest.w0 = { ...cursorS }; gest.s1 = { ...cursorS }; navigator.vibrate && navigator.vibrate(25); redraw(); } }, 500);
   } else {
     gest = { mode: 'tap', s0: s, touch: true, v0: { ...view } };
     if (!panMode) lpTimer = setTimeout(() => { if (gest && gest.mode === 'tap' && (!Cmd.req || Cmd.req.kind === 'select')) { gest.mode = 'window'; gest.s1 = gest.s0; navigator.vibrate && navigator.vibrate(25); redraw(); } }, 450);
@@ -933,8 +962,15 @@ cv.addEventListener('pointerdown', ev => {
 });
 cv.addEventListener('pointermove', ev => {
   const s = evPos(ev); if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, s);
-  hover = true;
-  if (!gest || gest.mode !== 'pinch') updCursor(s);
+  if (ev.pointerType === 'mouse') hover = true;
+  if (gest && (gest.mode === 'tc' || gest.mode === 'twin')) {
+    const c = clampS({ x: gest.c0.x + s.x - gest.s0.x, y: gest.c0.y + s.y - gest.s0.y });
+    if (Math.hypot(s.x - gest.s0.x, s.y - gest.s0.y) > 6) { gest.moved = true; if (gest.mode === 'tc') clearTimeout(lpTimer); }
+    updCursor(c); if (gest.mode === 'twin') gest.s1 = { ...cursorS };
+    return redraw();
+  }
+  if (ev.pointerType !== 'mouse' && tcurOn() && (!gest || gest.mode !== 'tap')) { if (!gest) return; }
+  else if (!gest || gest.mode !== 'pinch') updCursor(s);
   if (!gest) return redraw();
   if (gest.mode === 'pinch' && ptrs.size >= 2) {
     const [a, b] = [...ptrs.values()], c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -954,9 +990,11 @@ cv.addEventListener('pointermove', ev => {
 function endPtr(ev, cancel) {
   const s = evPos(ev); ptrs.delete(ev.pointerId); clearTimeout(lpTimer);
   if (!gest) return;
-  if (gest.mode === 'pinch') { if (!ptrs.size) gest = null; else gest = { mode: 'none' }; return; }
+  if (gest.mode === 'pinch') { if (!ptrs.size) gest = null; else gest = { mode: 'none' }; redraw(); return; }
   if (!cancel) {
-    if (gest.mode === 'tap') click(gest.touch ? gest.s0 : s, gest.shift);
+    if (gest.mode === 'tc' && !gest.moved && Date.now() - gest.t0 < 500) { cursorS = { ...gest.s0 }; click(gest.s0, false); }
+    else if (gest.mode === 'twin' && Math.hypot(gest.s1.x - gest.w0.x, gest.s1.y - gest.w0.y) > 4) windowSelect(gest.w0, gest.s1, false);
+    else if (gest.mode === 'tap') click(gest.touch ? gest.s0 : s, gest.shift);
     else if (gest.mode === 'window' && gest.s1 && Math.hypot(gest.s1.x - gest.s0.x, gest.s1.y - gest.s0.y) > 4) windowSelect(gest.s0, gest.s1, gest.shift);
   }
   if (!ptrs.size) gest = null; redraw();
@@ -1008,6 +1046,37 @@ function toggleOrtho() { S.set.ortho = !S.set.ortho; $('#stOrtho').classList.tog
 function togglePan() { panMode = !panMode; $('#stPan').classList.toggle('on', panMode); $('#viewport').classList.toggle('panmode', panMode); }
 $('#stSnap').onclick = toggleSnap; $('#stOrtho').onclick = toggleOrtho; $('#stPan').onclick = togglePan;
 
+// ---------- เมนูสแนป (เลือกโหมดเปิด/ปิดแบบ CAD) ----------
+function setSnapOnce(k) {
+  snapOnce = k || null;
+  if (k) log(`สแนปครั้งเดียว: ${OS_NAMES[k]} — แตะ/คลิกใกล้วัตถุ`);
+  const pop = $('#osPop'); if (pop && !pop.hidden) osRender();
+  $('#stSnap').textContent = snapOnce ? 'SNAP:' + OS_NAMES[snapOnce] : 'SNAP';
+  redraw();
+}
+function osRender() {
+  const pop = $('#osPop'), os = S.set.os, wp = !!(Cmd.req && (Cmd.req.kind === 'point' || Cmd.req.kind === 'number'));
+  pop.innerHTML = `<div class="os-h"><b>สแนป (OSNAP)</b><button id="osClose">✕</button></div>
+    <label class="os-master"><input type="checkbox" id="osMaster" ${S.set.snap ? 'checked' : ''}> เปิดสแนป <span class="muted">(F3)</span></label>
+    <div class="os-grid">${Object.keys(OS_NAMES).map(k => `<button data-k="${k}" class="tog ${os[k] ? 'on' : ''}">${os[k] ? '☑' : '☐'} ${OS_NAMES[k]}</button>`).join('')}</div>
+    <div class="os-row"><button id="osAll">เลือกทั้งหมด</button><button id="osNone">ล้างทั้งหมด</button><button id="osDef">ค่าเริ่มต้น</button></div>
+    <div class="os-h2">สแนปครั้งเดียว ${wp ? '' : '<span class="muted">(ใช้ระหว่างคำสั่งที่ถามจุด)</span>'}</div>
+    <div class="os-grid">${Object.keys(OS_NAMES).map(k => `<button data-once="${k}" class="${snapOnce === k ? 'pri' : ''}" ${wp ? '' : 'disabled'}>${OS_NAMES[k]}</button>`).join('')}</div>
+    <div class="muted">พิมพ์ในช่องคำสั่งได้ด้วย: END MID CEN NOD INT PER QUA NEA</div>`;
+  $('#osClose').onclick = () => pop.hidden = true;
+  $('#osMaster').onchange = ev => { S.set.snap = ev.target.checked; $('#stSnap').classList.toggle('on', S.set.snap); IO.scheduleSave(); };
+  pop.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; os[k] = !os[k]; if (os[k] && !S.set.snap) { S.set.snap = true; $('#stSnap').classList.add('on'); } IO.scheduleSave(); osRender(); });
+  const setAll = v => { Object.keys(OS_NAMES).forEach(k => os[k] = typeof v === 'function' ? v(k) : v); IO.scheduleSave(); osRender(); };
+  $('#osAll').onclick = () => setAll(true); $('#osNone').onclick = () => setAll(false); $('#osDef').onclick = () => setAll(k => DEF.os[k]);
+  pop.querySelectorAll('[data-once]').forEach(b => b.onclick = () => { setSnapOnce(snapOnce === b.dataset.once ? null : b.dataset.once); pop.hidden = true; });
+}
+function osMenu(show) { const pop = $('#osPop'); pop.hidden = show === undefined ? !pop.hidden : !show; if (!pop.hidden) osRender(); }
+$('#stOsMenu').onclick = () => osMenu();
+$('#stSnap').oncontextmenu = ev => { ev.preventDefault(); osMenu(true); };
+{ let t = 0; $('#stSnap').addEventListener('pointerdown', () => { t = setTimeout(() => { t = -1; osMenu(true); }, 550); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => $('#stSnap').addEventListener(e, () => clearTimeout(t)));
+  $('#stSnap').onclick = () => { if (t === -1) { t = 0; return; } toggleSnap(); }; }
+
 // ======================= แถบเครื่องมือ =======================
 const ICONS = {
   LINE: '<path d="M4 20L20 4"/><circle cx="4" cy="20" r="1.5"/><circle cx="20" cy="4" r="1.5"/>',
@@ -1037,20 +1106,39 @@ const ICONS = {
   ZOOM: '<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/><rect x="7" y="7" width="6" height="6" stroke-dasharray="2 1.5"/>',
   LIST: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'
 };
+Object.assign(ICONS, {
+  GPS: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  NAV: '<circle cx="12" cy="12" r="9"/><path d="M12 5l4 11-4-2.5L8 16z" fill="currentColor" fill-opacity=".35"/>',
+  GPSPT: '<path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z"/><path d="M12 8v5M9.5 10.5h5"/>',
+  LABEL: '<path d="M3 12V5h7l10 10-7 7L3 12z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
+  LABELPTS: '<path d="M3 11V4h7l10 10-7 7L3 11z"/><path d="M8 9h5M8 12h3"/>',
+  CHECK: '<circle cx="10" cy="10" r="6"/><path d="M10 4v12M4 10h12"/><circle cx="16" cy="15" r="2.2" fill="currentColor"/>',
+  SETOUT: '<path d="M12 3v6M12 9l-6 12M12 9l6 12M12 9v12"/><circle cx="12" cy="4" r="1.5"/>',
+  STAOFF: '<path d="M3 18L21 6"/><path d="M14 10.7l3 4.5"/><circle cx="17.5" cy="16" r="1.6" fill="currentColor"/><path d="M3 18l3-2"/>',
+  PTOFF: '<path d="M3 18L21 6"/><path d="M10 13.3l-3-4.5"/><path d="M5 7l2 2M7 7l-2 2"/>',
+  INTERS: '<path d="M3 20L17 4M21 20L7 4"/><circle cx="12" cy="9.7" r="2"/>'
+});
 const TOOLS = [
+  ['งานสนาม', ['GPS', 'GPS ฉัน'], ['NAV', 'นำทางไปจุด'], ['GPSPT', 'เก็บจุด GPS'], ['LABEL', 'ป้ายพิกัด'], ['LABELPTS', 'ป้ายทุกจุด'], ['CHECK', 'ตรวจเยื้อง'], ['SETOUT', 'ตารางวางผัง'], ['STAOFF', 'ระยะตามแนว'], ['PTOFF', 'จุดจากแนว'], ['INTERS', 'จุดตัดมุม']],
+  ['วัด', ['DIST', 'วัดระยะ'], ['AREA', 'พื้นที่'], ['ID', 'พิกัด'], ['BD', 'มุม-ระยะ'], ['LIST', 'ข้อมูล'], ['ZOOM', 'ซูมกรอบ']],
   ['วาด', ['LINE', 'เส้น'], ['PLINE', 'โพลีไลน์'], ['CIRCLE', 'วงกลม'], ['ARC', 'โค้ง'], ['RECTANG', 'สี่เหลี่ยม'], ['POINT', 'จุด'], ['TEXT', 'ข้อความ'], ['DIMALIGNED', 'บอกระยะ']],
-  ['แก้ไข', ['MOVE', 'ย้าย'], ['COPY', 'คัดลอก'], ['ROTATE', 'หมุน'], ['SCALE', 'สเกล'], ['ALIGN', 'AL จัดแนว'], ['MIRROR', 'สะท้อน'], ['OFFSET', 'offset'], ['TRIM', 'ตัด'], ['EXTEND', 'ยืด'], ['JOIN', 'รวมเส้น'], ['EXPLODE', 'ระเบิด'], ['ERASE', 'ลบ']],
-  ['วัด/สำรวจ', ['DIST', 'วัดระยะ'], ['AREA', 'พื้นที่'], ['ID', 'พิกัด'], ['BD', 'มุม-ระยะ'], ['LIST', 'ข้อมูล'], ['ZOOM', 'ซูมกรอบ']]
+  ['แก้ไข', ['ERASE', 'ลบ'], ['MOVE', 'ย้าย'], ['COPY', 'คัดลอก'], ['ROTATE', 'หมุน'], ['SCALE', 'สเกล'], ['ALIGN', 'AL จัดแนว'], ['MIRROR', 'สะท้อน'], ['OFFSET', 'offset'], ['TRIM', 'ตัด'], ['EXTEND', 'ยืด'], ['JOIN', 'รวมเส้น'], ['EXPLODE', 'ระเบิด']]
 ];
 (function buildToolbar() {
-  const tb = $('#toolbar');
+  const tb = $('#toolbar'), tabs = $('#tbtabs');
+  let cur = 'งานสนาม'; try { cur = localStorage.getItem('jcad.tab') || cur; } catch { }
   for (const [g, ...items] of TOOLS) {
     const h = document.createElement('div'); h.className = 'grp'; h.textContent = g; tb.appendChild(h);
+    const t = document.createElement('button'); t.textContent = g; t.dataset.g = g; tabs.appendChild(t);
+    t.onclick = () => { cur = g; try { localStorage.setItem('jcad.tab', g); } catch { } apply(); };
     for (const [cmd, label] of items) {
-      const b = document.createElement('button'); b.dataset.cmd = cmd; b.title = `${label} (${cmd})`;
+      const b = document.createElement('button'); b.dataset.cmd = cmd; b.dataset.g = g; b.title = `${label} (${cmd})`;
       b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[cmd] || ''}</svg><span>${label}</span>`; tb.appendChild(b);
     }
   }
+  function apply() { tb.dataset.g = cur; tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.g === cur)); tb.querySelectorAll('button').forEach(b => b.classList.toggle('hid', b.dataset.g !== cur)); tb.scrollLeft = 0; }
+  if (!TOOLS.some(t => t[0] === cur)) cur = TOOLS[0][0];
+  apply();
 })();
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-cmd]'); if (!b) return;

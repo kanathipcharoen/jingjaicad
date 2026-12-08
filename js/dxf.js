@@ -70,7 +70,7 @@ const DXF = (() => {
         const list = readList('ENDSEC');
         if (name === 'TABLES') for (const e of list) if (e.type === 'LAYER') {
           const n = get(e, 2); if (n === undefined) continue; const col = +get(e, 62, 7), fl = +get(e, 70, 0);
-          layers[n.trim()] = { color: col === 7 || col === -7 ? '#ffffff' : aciHex(Math.abs(col) || 7), on: col >= 0 && !(fl & 1), lock: !!(fl & 4) };
+          layers[unesc(n).trim()] = { color: col === 7 || col === -7 ? '#ffffff' : aciHex(Math.abs(col) || 7), on: col >= 0 && !(fl & 1), lock: !!(fl & 4) };
         }
         if (name === 'BLOCKS') { let cur = null; for (const e of list) { if (e.type === 'BLOCK') { cur = { name: (get(e, 2) || '').trim(), bx: +get(e, 10, 0), by: +get(e, 20, 0), ents: [] }; blocks[cur.name] = cur; } else if (e.type === 'ENDBLK') cur = null; else if (cur) cur.ents.push(e); } }
         if (name === 'ENTITIES') raw.push(...list);
@@ -81,7 +81,7 @@ const DXF = (() => {
     function conv(e, M, cx, out) {
       const N = (c, d = 0) => { const v = get(e, c); return v === undefined ? d : parseFloat(v); };
       if (N(67) === 1) return; // paper space
-      let layer = (get(e, 8) || '0').trim(); if (layer === '0' && cx.layer) layer = cx.layer;
+      let layer = unesc(get(e, 8) || '0').trim(); if (layer === '0' && cx.layer) layer = cx.layer;
       const ci = N(62, 256); let color = ci === 256 ? undefined : ci === 0 ? cx.color : (ci === 7 ? '#ffffff' : aciHex(Math.abs(ci)));
       if (ci === 256 && cx.layer && (get(e, 8) || '0').trim() === '0') color = cx.color;
       const base = { layer }; if (color) base.color = color;
@@ -107,7 +107,7 @@ const DXF = (() => {
           let A1 = Math.atan2(p1.y - c.y, p1.x - c.x), A2 = Math.atan2(p2.y - c.y, p2.x - c.x); if (det(M) < 0) [A1, A2] = [A2, A1];
           out.push({ type: 'arc', ...base, x: c.x, y: c.y, r: r * s, a1: A1, a2: A2 }); break;
         }
-        case 'POINT': { const c = P(N(10), N(20)); out.push({ type: 'point', ...base, x: c.x, y: c.y, z: N(30), pn: '', d: '' }); break; }
+        case 'POINT': { const c = P(N(10), N(20)); const z = N(30); out.push({ type: 'point', ...base, x: c.x, y: c.y, z: z ? z : '', pn: '', d: '' }); break; }
         case 'TEXT': case 'ATTRIB': {
           if (e.type === 'ATTRIB' && (N(70) & 1)) break;
           const str = unesc(get(e, 1) || ''); if (!str.trim()) break;

@@ -198,17 +198,23 @@ const UI = (() => {
           <label>ป้ายจุด</label><div class="row">${ck('showPN', 'เลขจุด')}${ck('showZ', 'ระดับ Z')}${ck('showD', 'คำอธิบาย')}</div>
           <label>พื้นหลัง</label><select data-k="bg"><option value="dark" ${s.bg !== 'light' ? 'selected' : ''}>ดำ (แบบ CAD)</option><option value="light" ${s.bg === 'light' ? 'selected' : ''}>ขาว</option></select>
         </div>
+        <h4>มือถือ / งานสนาม</h4><div class="frm">
+          <label>เคอร์เซอร์ลากแบบเมาส์</label><div class="row">${ck('tcur', 'เปิด (มือถือ)')}</div>
+          <label>ค่ายอมรับตรวจเยื้อง (ม.)</label><input type="number" step="0.005" data-k="chkTol" value="${s.chkTol}">
+          <label>เฉลี่ย GPS (วินาที)</label><input type="number" min="1" max="120" data-k="gpsAvg" value="${s.gpsAvg}">
+          <label>ป้ายพิกัด</label><button id="stLbl">ตั้งขนาด/สี/รูปแบบ…</button></div>
         <h4 id="osnapH">สแนป (OSNAP)</h4><div class="row">${os('end', 'ปลายเส้น')}${os('mid', 'กึ่งกลาง')}${os('cen', 'ศูนย์กลาง')}${os('node', 'จุด')}${os('int', 'จุดตัด')}${os('per', 'ตั้งฉาก')}${os('quad', 'จตุภาค')}${os('nea', 'ใกล้สุด')}</div>
         <div class="frm" style="margin-top:6px"><label>ระยะดูดสแนป (พิกเซล)</label><input type="number" data-k="aperture" min="4" max="60" value="${s.aperture}"></div>
         <h4>ข้อมูล</h4><div class="row"><button id="stClear" class="danger">ล้างข้อมูลที่บันทึกในเครื่อง</button></div>
         <p class="muted">งานจะบันทึกอัตโนมัติในเครื่องนี้ (เปิดแอปใหม่งานยังอยู่) — ใช้ "บันทึก" เพื่อเก็บเป็นไฟล์ .jcad ไว้ส่งต่อ/สำรอง</p>`;
       b.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
         const k = el.dataset.k; let v = el.type === 'checkbox' ? el.checked : el.value;
-        if (['dec', 'dimDec', 'scale', 'ptMM', 'txtMM', 'aperture'].includes(k)) { v = +v; if (!isFinite(v) || v < 0) return; }
+        if (['dec', 'dimDec', 'scale', 'ptMM', 'txtMM', 'aperture', 'chkTol', 'gpsAvg'].includes(k)) { v = +v; if (!isFinite(v) || v < 0) return; }
         if (k === 'nextPN' && /^\d+$/.test(v)) v = +v;
         if (k === 'crs' && v !== s.crs && S.ents.length) toast('เปลี่ยนเฉพาะการตีความระบบพิกัด — ค่าพิกัดในแบบไม่ถูกแปลง\n(ถ้าต้องการแปลงค่าพิกัด ใช้เมนู "แปลงพิกัด")');
-        s[k] = v; S.ents.forEach(touch); changed();
+        s[k] = v; S.ents.forEach(touch); changed(); if (k === 'tcur' && typeof Mobile !== 'undefined') Mobile.sync();
       });
+      $('#stLbl').onclick = () => Survey.lblDialog(true);
       b.querySelectorAll('[data-os]').forEach(el => el.onchange = () => { s.os[el.dataset.os] = el.checked; IO.scheduleSave(); });
       b.querySelectorAll('[data-i75]').forEach(el => el.onchange = () => { const v = +el.value; if (!isFinite(v)) return; s.i75[+el.dataset.i75] = v; Geo.setI75(s.i75); IO.scheduleSave(); });
       $('#stClear').onclick = async () => { if (await confirm('ล้างข้อมูล', 'ลบงานที่บันทึกอัตโนมัติในเครื่องนี้และเริ่มใหม่? (ไฟล์ .jcad ที่บันทึกไว้ไม่ได้รับผลกระทบ)')) { resetDoc(); S.set = clone(DEF); undoStack = []; redoStack = []; zoomExt(); changed(); render(); } };
@@ -271,6 +277,10 @@ const UI = (() => {
         ['M', 'MOVE', 'ย้าย'], ['CO', 'COPY', 'คัดลอก'], ['RO', 'ROTATE', 'หมุน (R = อ้างอิง)'], ['SC', 'SCALE', 'ย่อ/ขยาย (R = อ้างอิงความยาว)'], ['AL', 'ALIGN', 'จัดแนว: จับคู่จุด 1–2 คู่ ย้าย+หมุน+ปรับสเกลได้'],
         ['MI', 'MIRROR', 'สะท้อน'], ['O', 'OFFSET', 'เส้นขนาน'], ['TR', 'TRIM', 'ตัดเส้น (คลิกส่วนที่จะตัดทิ้ง)'], ['EX', 'EXTEND', 'ยืดเส้นไปชน'], ['J', 'JOIN', 'รวมเส้นเป็นโพลีไลน์'], ['X', 'EXPLODE', 'ระเบิดโพลีไลน์'], ['E', 'ERASE', 'ลบ (หรือปุ่ม Delete)'], ['MA', 'MATCHPROP', 'คัดลอกเลเยอร์/สี'],
         ['DI', 'DIST', 'วัดระยะ + อะซิมุท + ΔE ΔN'], ['AA', 'AREA', 'วัดพื้นที่ ตร.ม. / ไร่-งาน-วา (O = เลือกวัตถุ)'], ['ID', 'ID', 'อ่านค่าพิกัด + Lat/Lon'], ['LI', 'LIST', 'ข้อมูลวัตถุ'],
+        ['LB', 'LABEL', 'ป้ายพิกัด: จิ้มจุด → วางป้าย N/E/Z (S = ตั้งขนาด/สี)'], ['LBP', 'LABELPTS', 'ป้ายพิกัดหลายจุด/ทุกจุด'], ['LBS', 'LABELSET', 'ปรับขนาด/สีป้ายพิกัดที่มีอยู่ทั้งหมด'],
+        ['CHK', 'CHECK', 'ตรวจเยื้องศูนย์เสาเข็ม/หมุด: จุดแบบ → จุดจริง, ΔN ΔE เยื้อง, ตาราง+CSV'], ['SO', 'SETOUT', 'ตารางวางผัง: ตั้งกล้อง+เล็งหลัง → มุมราบ/ระยะ ทุกจุด'],
+        ['STA', 'STAOFF', 'อ่านระยะสะสม (กม.) + ออฟเซ็ตจากแนว'], ['PTO', 'PTOFF', 'สร้างจุดจากระยะสะสม + ออฟเซ็ต'],
+        ['', 'GPS', 'แสดงตำแหน่งฉันจาก GPS (ต้องตั้งระบบพิกัด UTM)'], ['NV', 'NAV', 'นำทางไปจุด: ระยะ/ทิศ/ไปเหนือ-ใต้-ออก-ตก'], ['GP', 'GPSPT', 'เก็บจุดจาก GPS (เฉลี่ยหลายวินาที)'], ['OS', 'OSNAP', 'เลือกโหมดสแนป (หรือกดค้างปุ่ม SNAP / ปุ่ม ▾)'], ['', 'CURSOR', 'เปิด/ปิดเคอร์เซอร์ลากแบบเมาส์ (ปุ่ม 🖱)'],
         ['BD', 'BD', 'สร้างจุดจากอะซิมุท-ระยะ (ทราเวิร์ส)'], ['II', 'INTERS', 'จุดตัดจากอะซิมุท 2 แนว'],
         ['Z', 'ZOOM', 'ซูมกรอบ / E ทั้งหมด'], ['ZE', 'ZE', 'ซูมดูทั้งหมด'], ['U', 'UNDO', 'ย้อนกลับ (Ctrl+Z)'], ['REDO', 'REDO', 'ทำซ้ำ (Ctrl+Y)'],
         ['LA', 'LAYER', 'เลเยอร์'], ['PT', 'POINTS', 'ตารางจุดพิกัด / ลากเส้นผ่านเลขจุด'], ['PR', 'PROPERTIES', 'คุณสมบัติ'], ['CS', 'CS', 'แปลงพิกัด UTM/Indian1975/Lat-Lon'], ['ST', 'SETTINGS', 'ตั้งค่า'],
@@ -278,9 +288,11 @@ const UI = (() => {
       ];
       b.innerHTML = `<h4>การป้อนพิกัด</h4><table class="t"><tr><td><kbd>650000,1520000</kbd></td><td>พิกัดสัมบูรณ์ E,N (เปลี่ยนเป็น N,E ได้ในตั้งค่า)</td></tr>
         <tr><td><kbd>@10,5</kbd></td><td>ห่างจากจุดก่อนหน้า ΔE,ΔN</td></tr><tr><td><kbd>@25&lt;45</kbd></td><td>ระยะ 25 มุม 45° (มุมแบบ CAD หรืออะซิมุท ตามตั้งค่า)</td></tr>
-        <tr><td><kbd>25</kbd></td><td>ระยะตรงไปตามทิศเคอร์เซอร์</td></tr><tr><td><kbd>45-30-15</kbd></td><td>มุม องศา-ลิปดา-ฟิลิปดา</td></tr></table>
+        <tr><td><kbd>25</kbd></td><td>ระยะตรงไปตามทิศเคอร์เซอร์</td></tr><tr><td><kbd>45-30-15</kbd></td><td>มุม องศา-ลิปดา-ฟิลิปดา</td></tr>
+        <tr><td><kbd>#12</kbd></td><td>ใช้พิกัดของจุดเลข 12 (ใช้ได้ทุกคำสั่งที่ถามจุด)</td></tr>
+        <tr><td><kbd>END MID INT CEN PER NEA NOD QUA</kbd></td><td>สแนปครั้งเดียวแบบ CAD (พิมพ์ตอนคำสั่งถามจุด)</td></tr></table>
         <h4>เมาส์ / คีย์บอร์ด</h4><p class="muted">ล้อเมาส์ = ซูม · กดล้อค้างลาก = เลื่อนภาพ · คลิกขวา / Space / Enter = ตกลง · Esc = ยกเลิก · F3 สแนป · F8 ออร์โธ · ลากซ้าย→ขวา = เลือกในกรอบ, ขวา→ซ้าย = เลือกแบบตัดผ่าน · คลิกกริปสีฟ้า = ลากแก้จุด · พิมพ์คำสั่งได้ทันทีไม่ต้องคลิกช่อง</p>
-        <h4>มือถือ / แท็บเล็ต</h4><p class="muted">ลากนิ้วเดียว = เลื่อนภาพ · สองนิ้ว = ซูม · แตะ = เลือก/ปักจุด · แตะค้างแล้วลาก = เลือกแบบกรอบ · ปุ่ม ✓ = Enter · ✕ = Esc · ติดตั้งเป็นแอป: เมนูเบราว์เซอร์ → "เพิ่มลงในหน้าจอหลัก"</p>
+        <h4>มือถือ / แท็บเล็ต</h4><p class="muted"><b>โหมดเคอร์เซอร์ 🖱 (เปิดอยู่ตั้งต้น):</b> ลากนิ้วเดียวที่ใดก็ได้ = เลื่อนเคอร์เซอร์ (มีแว่นขยายให้เห็นตำแหน่งชัด และสแนปตามเคอร์เซอร์) · กดปุ่ม 📍 ปักจุด / ☑ เลือก = ยืนยันตรงเคอร์เซอร์ · แตะ = เลือก/ปักตรงนิ้ว · แตะค้างแล้วลาก = เลือกแบบกรอบ · สองนิ้ว = เลื่อน/ซูมแบบ<br><b>ปิดโหมดเคอร์เซอร์:</b> ลากนิ้วเดียว = เลื่อนภาพ · สองนิ้ว = ซูม · แตะ = เลือก/ปักจุด<br>เลือกวัตถุแล้วจะมีแถบ ลบ/ย้าย/คัดลอก/หมุน/ป้ายพิกัด ด้านบน · ปุ่ม ✓ = Enter · ✕ = Esc · ติดตั้งเป็นแอป: เมนูเบราว์เซอร์ → "เพิ่มลงในหน้าจอหลัก"</p>
         <h4>คำสั่ง</h4><table class="t help"><tr><th>ย่อ</th><th>คำสั่ง</th><th>ทำอะไร</th></tr>${rows.map(r => `<tr data-cmd="${r[1]}" style="cursor:pointer"><td>${r[0]}</td><td>${r[1]}</td><td style="white-space:normal;font-family:var(--font)">${r[2]}</td></tr>`).join('')}</table>`;
     } }
   };

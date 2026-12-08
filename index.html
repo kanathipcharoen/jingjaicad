@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jingjai CAD">
-<link rel="stylesheet" href="css/app.css?v=1">
+<link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body>
 <div id="app">
@@ -39,12 +39,19 @@
     </div>
   </header>
 
+  <div id="tbtabs"></div>
   <nav id="toolbar"></nav>
 
   <main id="viewport">
     <canvas id="cv"></canvas>
     <div id="toast" hidden></div>
+    <canvas id="loupe" hidden></canvas>
+    <div id="navbox" hidden></div>
+    <div id="selbar" hidden></div>
+    <button id="pickBtn" hidden>📍 ปักจุด</button>
     <div id="viewbtns">
+      <button id="btnTcur" title="เคอร์เซอร์ลากแบบเมาส์ (มือถือ)">🖱</button>
+      <button id="btnGps" title="แสดงตำแหน่ง GPS ของฉัน">📡</button>
       <button data-cmd="ZE" title="ซูมดูทั้งหมด">⤢</button>
       <button data-cmd="ZIN" title="ซูมเข้า">＋</button>
       <button data-cmd="ZOUT" title="ซูมออก">－</button>
@@ -68,7 +75,7 @@
     <div id="status">
       <span id="coord">E 0.000  N 0.000</span>
       <span id="latlon"></span>
-      <button id="stSnap" class="tog on" title="สแนป (F3)">SNAP</button>
+      <button id="stSnap" class="tog on" title="สแนป (F3) — กดค้าง/คลิกขวา = เลือกโหมด">SNAP</button><button id="stOsMenu" title="เลือกโหมดสแนป">▾</button>
       <button id="stOrtho" class="tog" title="ออร์โธ (F8)">ORTHO</button>
       <button id="stPan" class="tog" title="ลากเพื่อเลื่อนภาพ (เมาส์ซ้าย)">✋</button>
       <select id="stLayer" title="เลเยอร์ปัจจุบัน"></select>
@@ -77,15 +84,18 @@
   </footer>
 </div>
 
+<div id="osPop" hidden></div>
 <div id="modal" hidden><div class="modal-box"><div class="modal-head"><b id="modalTitle"></b><button id="modalClose">✕</button></div><div id="modalBody"></div><div id="modalBtns"></div></div></div>
 <div id="printArea"></div>
 <input type="file" id="fileIn" hidden accept=".dxf,.csv,.txt,.xyz,.pnt,.xlsx,.xls,.jcad,.json">
 
-<script src="js/geo.js?v=1"></script>
-<script src="js/dxf.js?v=1"></script>
-<script src="js/app.js?v=1"></script>
-<script src="js/io.js?v=1"></script>
-<script src="js/ui.js?v=1"></script>
+<script src="js/geo.js?v=3"></script>
+<script src="js/dxf.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
+<script src="js/io.js?v=3"></script>
+<script src="js/ui.js?v=3"></script>
+<script src="js/mobile.js?v=3"></script>
+<script src="js/survey.js?v=3"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
