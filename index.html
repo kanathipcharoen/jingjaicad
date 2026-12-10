@@ -7,7 +7,7 @@
 <meta name="description" content="โปรแกรมเขียนแบบและงานสำรวจ ใช้ได้ทั้งคอมและมือถือ">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#16191d">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,12 +15,12 @@
 <meta name="apple-mobile-web-app-title" content="Jingjai CAD">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=10">
+<link rel="stylesheet" href="css/app.css?v=11">
 </head>
 <body>
 <div id="app">
   <header id="topbar">
-    <button class="brand" id="brandBtn" title="หน้าแรก"><img src="icons/icon.svg" alt=""><span>Jingjai <b>CAD</b></span></button>
+    <button class="brand" id="brandBtn" title="หน้าแรก"><img src="icons/icon-64.png" alt=""><span>Jingjai <b>CAD</b></span></button>
     <div class="tb-scroll">
       <button data-cmd="HOME" class="ic" title="หน้าแรก"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>หน้าแรก</span></button>
       <button data-cmd="OPEN" class="ic" title="เปิดไฟล์ / นำเข้า DXF, CSV, TXT, Excel"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H3z"/><path d="M3 10h18l-2 9H5z"/></svg><span>เปิด/นำเข้า</span></button>
@@ -92,15 +92,15 @@
 <div id="printArea"></div>
 <input type="file" id="fileIn" hidden accept=".dxf,.csv,.txt,.xyz,.pnt,.xlsx,.xls,.jcad,.json">
 
-<script src="js/geo.js?v=10"></script>
-<script src="js/dxf.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
-<script src="js/io.js?v=10"></script>
-<script src="js/ui.js?v=10"></script>
-<script src="js/mobile.js?v=10"></script>
-<script src="js/survey.js?v=10"></script>
-<script src="js/more.js?v=10"></script>
-<script src="js/home.js?v=10"></script>
+<script src="js/geo.js?v=11"></script>
+<script src="js/dxf.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
+<script src="js/io.js?v=11"></script>
+<script src="js/ui.js?v=11"></script>
+<script src="js/mobile.js?v=11"></script>
+<script src="js/survey.js?v=11"></script>
+<script src="js/more.js?v=11"></script>
+<script src="js/home.js?v=11"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

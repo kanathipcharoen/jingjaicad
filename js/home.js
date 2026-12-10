@@ -1,7 +1,7 @@
 /* Jingjai CAD — หน้าแรก (ปกแอป): ทำงานต่อ / เปิดไฟล์ / เริ่มใหม่ / พิมพ์พิกัด / GPS — โทนสีตามโลโก้ JINGJAI SURVEY */
 'use strict';
 const Home = (() => {
-  const VER = '10';
+  const VER = '11';
   const el = document.createElement('div'); el.id = 'home'; el.hidden = true; document.body.appendChild(el);
   const ic = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
   const I = {
@@ -25,12 +25,12 @@ const Home = (() => {
       <div class="hm-bg" aria-hidden="true"></div>
       <div class="hm-wrap">
         <header class="hm-top">
-          <img class="hm-brand" src="icons/brand.png?v=${VER}" alt="JINGJAI SURVEY">
+          <span class="hm-by">by <b>JINGJAI</b> <i>SURVEY</i></span>
           <div class="hm-tbtn"><button data-a="settings" title="ตั้งค่า">${I.gear}</button><button data-a="help" title="คู่มือคำสั่ง">${I.help}</button></div>
         </header>
         <section class="hm-hero">
-          <img class="hm-appicon" src="icons/icon.svg?v=${VER}" alt="">
-          <div><h1>Jingjai <span>CAD</span></h1><p>เขียนแบบ · งานสำรวจ · วางผังหน้างาน<br class="m">ใช้ได้ทั้งคอมพิวเตอร์ แท็บเล็ต และมือถือ</p></div>
+          <img class="hm-cover" src="icons/cover.webp?v=${VER}" alt="Jingjai CAD">
+          <div class="hm-htxt"><h1>Jingjai <span>CAD</span></h1><p>เขียนแบบ · งานสำรวจ · วางผังหน้างาน<br>ใช้ได้ทั้งคอมพิวเตอร์ แท็บเล็ต และมือถือ</p></div>
         </section>
         ${n ? `<button class="hm-resume" data-a="resume">
           <canvas class="hm-thumb" width="200" height="140"></canvas>
