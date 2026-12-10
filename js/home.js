@@ -1,7 +1,7 @@
 /* Jingjai CAD — หน้าแรก (ปกแอป): ทำงานต่อ / เปิดไฟล์ / เริ่มใหม่ / พิมพ์พิกัด / GPS — โทนสีตามโลโก้ JINGJAI SURVEY */
 'use strict';
 const Home = (() => {
-  const VER = '13';
+  const VER = '14';
   const el = document.createElement('div'); el.id = 'home'; el.hidden = true; document.body.appendChild(el);
   const ic = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
   const I = {

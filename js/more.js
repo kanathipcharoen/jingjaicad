@@ -381,7 +381,12 @@ Object.assign(COMMANDS, {
     const k = n.trim(); if (!S.layers[k]) S.layers[k] = { color: '#ffffff', on: true, lock: false }; S.cur = k; changed(); log(`เลเยอร์ปัจจุบัน: ${k}`, 'r');
   } },
   LAYOFF: { th: 'ปิดเลเยอร์ (แตะวัตถุ)', fn: async () => {
-    for (;;) { const h = await getEnt('แตะวัตถุบนเลเยอร์ที่จะปิด (Enter จบ)', { filter: visible }); if (!h) break; if (h.e.layer === S.cur) { log('ปิดเลเยอร์ปัจจุบันไม่ได้ — เปลี่ยนเลเยอร์ปัจจุบันก่อน', 'e'); continue; } layPush(); S.layers[h.e.layer].on = false; sel.clear(); changed(); log(`ปิดเลเยอร์ ${h.e.layer}`); }
+    for (;;) {
+      const h = await getEnt('แตะวัตถุ หรือลากกรอบคลุมหลายชิ้น บนเลเยอร์ที่จะปิด (Enter จบ)', { filter: visible, multi: true }); if (!h) break;
+      const lays = [...new Set(entsOf(h, visible).map(e => e.layer))], off = lays.filter(l => l !== S.cur);
+      if (lays.includes(S.cur)) log(`ข้ามเลเยอร์ปัจจุบัน "${S.cur}" (ปิดไม่ได้ — เปลี่ยนเลเยอร์ปัจจุบันก่อน)`, 'e');
+      if (!off.length) continue; layPush(); off.forEach(l => S.layers[l].on = false); sel.clear(); changed(); log(`ปิดเลเยอร์ ${off.join(', ')}`);
+    }
   } },
   LAYISO: { th: 'แยกเลเยอร์ (ปิดเลเยอร์อื่น)', sel: true, fn: async () => {
     const L = await getSel('เลือกวัตถุบนเลเยอร์ที่ต้องการเก็บไว้'); if (!L.length) return;
@@ -398,7 +403,11 @@ Object.assign(COMMANDS, {
     const h = await getEnt('แตะวัตถุ', { filter: visible }); if (!h) return; S.cur = h.e.layer; changed(); log(`เลเยอร์ปัจจุบัน: ${S.cur}`, 'r');
   } },
   LAYLOCK: { th: 'ล็อกเลเยอร์ (แตะวัตถุ)', fn: async () => {
-    for (;;) { const h = await getEnt('แตะวัตถุบนเลเยอร์ที่จะล็อก/ปลดล็อก (Enter จบ)', { filter: visible }); if (!h) break; const L = S.layers[h.e.layer]; L.lock = !L.lock; sel.clear(); changed(); log(`${L.lock ? 'ล็อก' : 'ปลดล็อก'}เลเยอร์ ${h.e.layer}`); }
+    for (;;) {
+      const h = await getEnt('แตะวัตถุ หรือลากกรอบคลุมหลายชิ้น บนเลเยอร์ที่จะล็อก/ปลดล็อก (Enter จบ)', { filter: visible, multi: true }); if (!h) break;
+      const lays = [...new Set(entsOf(h, visible).map(e => e.layer))]; if (!lays.length) continue;
+      const lock = !S.layers[lays[0]].lock; lays.forEach(l => S.layers[l].lock = lock); sel.clear(); changed(); log(`${lock ? 'ล็อก' : 'ปลดล็อก'}เลเยอร์ ${lays.join(', ')}`);
+    }
   } },
 
   // ---------- สี ----------
@@ -823,6 +832,7 @@ Object.assign(ICONS, {
   SELECTALL: '<rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',
   CS: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   OSNAP: '<rect x="8" y="8" width="8" height="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  STRETCH: '<path d="M3 12h11"/><path d="M11 8l4 4-4 4"/><rect x="15" y="4" width="6" height="16" stroke-dasharray="2 2"/>',
   MATCHPROP: '<path d="M4 20l7-7"/><path d="M11 13l3-8 5 5-8 3z"/>',
   UNDO: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   REDO: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
@@ -842,7 +852,7 @@ const CAT_ICONS = {
 TOOLS.length = 0;
 TOOLS.push(
   ['วาด', ['LINE', 'เส้น'], ['PLINE', 'โพลีไลน์'], ['CIRCLE', 'วงกลม'], ['ARC', 'อาร์ค'], ['RECTANG', 'สี่เหลี่ยม'], ['ELLIPSE', 'วงรี'], ['POINT', 'จุดพิกัด'], ['TEXT', 'ข้อความ'], ['LEADER', 'Leader'], ['SKETCH', 'วาดมือ'], ['REVCLOUD', 'เส้นเมฆ'], ['DIVIDE', 'แบ่งส่วน'], ['HATCH', 'Hatch']],
-  ['แก้ไข', ['BOXSEL', 'ลากเลือก'], ['SELECTALL', 'เลือกทั้งหมด'], ['GROUP', 'รวมกลุ่ม'], ['UNGROUP', 'แยกกลุ่ม'], ['ERASE', 'ลบ'], ['MOVE', 'ย้าย'], ['COPY', 'คัดลอก'], ['ROTATE', 'หมุน'], ['SCALE', 'สเกล'], ['ALIGN', 'AL จัดแนว'], ['MIRROR', 'สะท้อน'], ['OFFSET', 'ออฟเซ็ต'], ['TRIM', 'พรุน/ตัด'], ['EXTEND', 'ขยาย'], ['FILLET', 'มุมโค้งมน'], ['CHAMFER', 'มุมเฉียง'], ['JOIN', 'รวมเส้น'], ['EXPLODE', 'ระเบิด'], ['MATCHPROP', 'คัดลอกคุณสมบัติ'], ['UNDO', 'ย้อนกลับ']],
+  ['แก้ไข', ['BOXSEL', 'ลากเลือก'], ['SELECTALL', 'เลือกทั้งหมด'], ['GROUP', 'รวมกลุ่ม'], ['UNGROUP', 'แยกกลุ่ม'], ['ERASE', 'ลบ'], ['MOVE', 'ย้าย'], ['COPY', 'คัดลอก'], ['ROTATE', 'หมุน'], ['SCALE', 'สเกล'], ['ALIGN', 'AL จัดแนว'], ['MIRROR', 'สะท้อน'], ['OFFSET', 'ออฟเซ็ต'], ['TRIM', 'พรุน/ตัด'], ['EXTEND', 'ขยาย'], ['STRETCH', 'S ยืดด้วยกรอบ'], ['FILLET', 'มุมโค้งมน'], ['CHAMFER', 'มุมเฉียง'], ['JOIN', 'รวมเส้น'], ['EXPLODE', 'ระเบิด'], ['MATCHPROP', 'คัดลอกคุณสมบัติ'], ['UNDO', 'ย้อนกลับ']],
   ['บอกขนาด', ['DIMALIGNED', 'มิติแนวเฉียง'], ['DIMLINEAR', 'มิติเชิงเส้น'], ['DIMANGULAR', 'มิติเชิงมุม'], ['DIMRADIUS', 'มิติรัศมี'], ['DIMDIAMETER', 'เส้นผ่านศก.'], ['DIMARC', 'ความยาวโค้ง'], ['LABEL', 'ป้ายพิกัด'], ['LEADER', 'Leader']],
   ['วัด', ['DIST', 'วัดความยาว'], ['MEASURE', 'วัดต่อเนื่อง'], ['MBATCH', 'Batch รวม'], ['AREA', 'พื้นที่'], ['ID', 'วัดพิกัด'], ['MANGLE', 'วัดมุม'], ['MARC', 'ความยาวโค้ง'], ['MSCALE', 'ตั้งอัตราส่วน'], ['MUNITS', 'หน่วย/ความแม่นยำ'], ['MRESULT', 'ดูผลลัพธ์'], ['LIST', 'ข้อมูลวัตถุ']],
   ['เลเยอร์', ['LAYNEW', 'เลเยอร์ใหม่'], ['LAYER', 'รายการเลเยอร์'], ['LAYOFF', 'ปิดเลเยอร์'], ['LAYISO', 'ปิดอื่นๆ'], ['LAYP', 'เลเยอร์ก่อนหน้า'], ['LAYON', 'เปิดทั้งหมด'], ['LAYMCUR', 'ตั้งปัจจุบัน'], ['LAYLOCK', 'ล็อกเลเยอร์']],

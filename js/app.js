@@ -434,11 +434,27 @@ const getStr = (prompt, o = {}) => request({ kind: 'string', prompt, def: o.def,
 const getEnt = (prompt, o = {}) => request({ kind: 'entity', prompt, kw: o.kw, filter: o.filter, multi: o.multi, fenceLine: o.fenceLine });
 // คำขอที่ลากกรอบได้: เลือกวัตถุ หรือ เลือกวัตถุทีละชิ้นที่อนุญาตลากผ่านหลายชิ้น (TRIM/EXTEND)
 const multiReq = () => !!Cmd.req && (Cmd.req.kind === 'select' || (Cmd.req.kind === 'entity' && !!Cmd.req.multi));
-async function getSel(prompt = 'เลือกวัตถุ') {
-  if (Cmd.pre && sel.size) { Cmd.pre = false; return [...sel].filter(editable); }
-  Cmd.pre = false; sel.clear(); redraw();
-  await request({ kind: 'select', prompt: prompt + ' แล้วกด Enter' });
+// เลือกวัตถุแบบ CAD: แตะ / ลากกรอบ Window-Crossing + ตัวเลือก ทั้งหมด(ALL) · ชุดก่อนหน้า(P) · เอาออก(R)/เพิ่ม(A)
+let prevSel = [], selRemove = false;
+async function pickSet(prompt) {
+  sel.clear(); selRemove = false; redraw();
+  try {
+    for (;;) {
+      const k = await request({ kind: 'select', prompt: `${prompt}${selRemove ? ' — โหมดเอาออก' : ''} แล้วกด Enter`, kw: [['ALL', 'ทั้งหมด(ALL)'], ['P', 'ชุดก่อนหน้า(P)'], selRemove ? ['A', 'กลับมาเพิ่ม(A)'] : ['R', 'เอาออก(R)']] });
+      if (k === 'ALL') S.ents.filter(editable).forEach(e => sel.add(e));
+      else if (k === 'P') { const P = prevSel.filter(e => S.ents.includes(e) && editable(e)); P.forEach(e => sel.add(e)); if (!P.length) log('ไม่มีชุดที่เลือกครั้งก่อน', 'e'); }
+      else if (k === 'R') selRemove = true;
+      else if (k === 'A') selRemove = false;
+      else break;
+      log(`เลือกอยู่ ${sel.size} วัตถุ`); redraw(); uiSync();
+    }
+  } finally { selRemove = false; }
+  if (sel.size) prevSel = [...sel];
   return [...sel].filter(editable);
+}
+async function getSel(prompt = 'เลือกวัตถุ') {
+  if (Cmd.pre && sel.size) { Cmd.pre = false; prevSel = [...sel]; return [...sel].filter(editable); }
+  Cmd.pre = false; return pickSet(prompt);
 }
 async function yesNo(prompt, def = 'N') {
   const r = await getStr(`${prompt} [ใช่(Y)/ไม่(N)] <${def}>`, { kw: [['Y', 'ใช่'], ['N', 'ไม่']] });
@@ -609,6 +625,8 @@ function applyMulti(m, filter, fn, onePerEnt) {
   }
   return n;
 }
+// ผลจาก getEnt({multi}) → รายการวัตถุ (แตะ = 1 ชิ้น, ลากกรอบ = ตามกติกา Window/Crossing)
+const entsOf = (h, filter) => h.multi ? [...new Set(multiPicks(h, filter).map(x => x.e))] : [h.e];
 const trimmable = e => editable(e) && ['line', 'pline', 'circle', 'arc'].includes(e.type);
 function trimEnt(e, pick) {
   const cut = cuttersFor(e), eps = 1e-7, base = { layer: e.layer, color: e.color };
@@ -847,6 +865,7 @@ const COMMANDS = {
   } },
   TRIM: { th: 'ตัด', fn: () => trimExtend(true) },
   EXTEND: { th: 'ยืด', fn: () => trimExtend(false) },
+  STRETCH: { th: 'ยืดด้วยกรอบ', fn: () => stretchCmd() },
   ERASE: { th: 'ลบ', sel: true, fn: async () => { const L = await getSel('เลือกวัตถุที่จะลบ'); if (!L.length) return; mark(); delEnts(L); log(`ลบ ${L.length} วัตถุ`); } },
   EXPLODE: { th: 'ระเบิด', sel: true, fn: async () => {
     const L = await getSel('เลือกโพลีไลน์/เส้นบอกระยะ'); let n = 0;
@@ -872,9 +891,8 @@ const COMMANDS = {
   } },
   MATCHPROP: { th: 'คัดลอกคุณสมบัติ', fn: async () => {
     const h = await getEnt('เลือกวัตถุต้นแบบ'); if (!h) return;
-    const src = h.e; sel.clear(); redraw();
-    await request({ kind: 'select', prompt: 'เลือกวัตถุปลายทาง (แตะหรือลากคลุมได้หลายชิ้น) แล้วกด Enter' });
-    const L = [...sel].filter(e => e !== src && editable(e)); sel.clear();
+    const src = h.e;
+    const L = (await pickSet('เลือกวัตถุปลายทาง (แตะหรือลากคลุมได้หลายชิ้น)')).filter(e => e !== src); sel.clear();
     if (L.length) { mark(); for (const t of L) { t.layer = src.layer; t.color = src.color; if (src.h && t.type === 'text') t.h = src.h; touch(t); } log(`คัดลอกคุณสมบัติไป ${L.length} วัตถุ`, 'r'); }
   } },
   DIST: { th: 'วัดระยะ', fn: async () => {
@@ -977,8 +995,7 @@ async function trimExtend(isTrim) {
       if (h === 'U') { if (undoStack.length) restore(undoStack.pop()); continue; }
       if (h === 'F') { fence = !fence; continue; }
       if (h === 'T') {
-        sel.clear(); redraw();
-        await request({ kind: 'select', prompt: `เลือกขอบ${isTrim ? 'ตัด' : 'ชน'} (ลากคลุมได้) แล้วกด Enter — ไม่เลือก = ทุกวัตถุ` });
+        await pickSet(`เลือกขอบ${isTrim ? 'ตัด' : 'ชน'} (ลากคลุมได้) — ไม่เลือก = ทุกวัตถุ`);
         trimEdges = sel.size ? new Set(sel) : null; log(trimEdges ? `ใช้ขอบ ${trimEdges.size} ชิ้น` : 'ใช้ทุกวัตถุเป็นขอบ'); redraw(); continue;
       }
       if (h.multi) {
@@ -991,6 +1008,39 @@ async function trimExtend(isTrim) {
     }
   } finally { trimEdges = null; sel.clear(); redraw(); }
 }
+// STRETCH แบบ CAD: ลากกรอบคลุม "ปลาย/มุม" ที่จะยืด → จุดยอดในกรอบเลื่อนตาม วัตถุที่อยู่ในกรอบทั้งตัวเลื่อนทั้งชิ้น
+async function stretchCmd() {
+  let box = null;
+  for (;;) {
+    const h = await getEnt('ลากกรอบคลุมปลายเส้น/มุมที่จะยืด (ขวา→ซ้าย แบบ Crossing) แล้วตามด้วยจุดฐาน', { multi: true, filter: editable });
+    if (!h) return; if (h.multi && !h.line) { box = h; break; }
+    log('STRETCH ต้องลากกรอบคลุมจุดปลายที่จะยืด (แตะทีละเส้นไม่ได้ — ถ้าจะย้ายทั้งเส้นใช้ MOVE)', 'e');
+  }
+  const R = [Math.min(box.a.x, box.b.x), Math.min(box.a.y, box.b.y), Math.max(box.a.x, box.b.x), Math.max(box.a.y, box.b.y)];
+  const inR = q => q.x >= R[0] && q.x <= R[2] && q.y >= R[1] && q.y <= R[3], plan = [];
+  for (const e of S.ents) {
+    if (!editable(e)) continue; const q = bb(e); if (q[2] < R[0] || q[0] > R[2] || q[3] < R[1] || q[1] > R[3]) continue;
+    if (q[0] >= R[0] && q[2] <= R[2] && q[1] >= R[1] && q[3] <= R[3]) { plan.push({ e, all: true }); continue; }
+    if (e.type === 'line' || e.type === 'dim') { const v = [inR({ x: e.x1, y: e.y1 }), inR({ x: e.x2, y: e.y2 })]; if (v[0] || v[1]) plan.push({ e, v }); }
+    else if (e.type === 'pline') { const v = e.pts.map(inR); if (v.some(Boolean)) plan.push({ e, v }); }
+    else if (['circle', 'arc', 'point', 'text'].includes(e.type) && inR(e)) plan.push({ e, all: true });   // วงกลม/ข้อความ: ย้ายเมื่อจุดศูนย์กลาง/จุดวางอยู่ในกรอบ (แบบ CAD)
+  }
+  if (!plan.length) return log('ไม่มีปลายเส้นหรือวัตถุในกรอบ', 'e');
+  const apply = (e, pl, dx, dy) => {
+    if (pl.all) xformEnt(e, MX.tr(dx, dy));
+    else if (e.type === 'pline') e.pts = e.pts.map((q, i) => pl.v[i] ? { ...q, x: q.x + dx, y: q.y + dy } : q);
+    else { if (pl.v[0]) { e.x1 += dx; e.y1 += dy; } if (pl.v[1]) { e.x2 += dx; e.y2 += dy; } }
+    touch(e);
+  };
+  sel.clear(); plan.forEach(p => sel.add(p.e)); redraw();
+  log(`STRETCH: ${plan.filter(p => !p.all).length} เส้นยืด · ${plan.filter(p => p.all).length} วัตถุเลื่อนทั้งชิ้น`);
+  try {
+    const b = await getPoint('จุดฐาน (หรือพิมพ์ระยะเลื่อน dE,dN)'); if (!b) return;
+    const t = await getPoint('จุดปลายทาง (Enter = ใช้จุดฐานเป็นระยะเลื่อน)', { base: b, preview: q => plan.map(pl => { const c = clone(pl.e); apply(c, pl, q.x - b.x, q.y - b.y); return c; }) });
+    const dx = t ? t.x - b.x : b.x, dy = t ? t.y - b.y : b.y;
+    mark(); plan.forEach(pl => apply(pl.e, pl, dx, dy)); log(`ยืด ${plan.length} วัตถุ`, 'r');
+  } finally { sel.clear(); redraw(); }
+}
 function setBoxSel(v) {
   S.set.boxSel = !!v; if (typeof IO !== 'undefined') IO.scheduleSave(); mSync(); redraw();
   toast(v ? 'โหมดลากเลือก ⬚ เปิด: ลากนิ้วคลุมวัตถุ · ซ้าย→ขวา = เลือกที่อยู่ในกรอบทั้งตัว · ขวา→ซ้าย = แตะโดนก็เลือก · ใช้สองนิ้วเลื่อน/ซูมแบบ' : 'ปิดโหมดลากเลือก: ลากนิ้วเดียวกลับมาเลื่อนแบบ', 4000);
@@ -1000,7 +1050,7 @@ const ALIAS = {
   M: 'MOVE', CO: 'COPY', CP: 'COPY', RO: 'ROTATE', SC: 'SCALE', MI: 'MIRROR', AL: 'ALIGN', O: 'OFFSET', TR: 'TRIM', EX: 'EXTEND',
   E: 'ERASE', DEL: 'ERASE', X: 'EXPLODE', J: 'JOIN', MA: 'MATCHPROP', DI: 'DIST', INV: 'DIST', AA: 'AREA', LI: 'LIST', TRAV: 'BD', II: 'INTERS',
   Z: 'ZOOM', P: 'PAN', U: 'UNDO', F3: 'SNAP', F8: 'ORTHO', OS: 'OSNAP', LA: 'LAYER', PT: 'POINTS', PR: 'PROPERTIES', ST: 'SETTINGS', '?': 'HELP',
-  OP: 'OPEN', IMPORT: 'OPEN', DXFOUT: 'EXPORT', PRINT: 'PLOT', PDF: 'PLOT', CTRLA: 'SELECTALL', G: 'GROUP', UG: 'UNGROUP', BOX: 'BOXSEL'
+  OP: 'OPEN', IMPORT: 'OPEN', DXFOUT: 'EXPORT', PRINT: 'PLOT', PDF: 'PLOT', CTRLA: 'SELECTALL', G: 'GROUP', UG: 'UNGROUP', BOX: 'BOXSEL', S: 'STRETCH'
 };
 
 // ======================= เมาส์ / สัมผัส =======================
@@ -1017,7 +1067,7 @@ function click(s, shift) {
   const r = Cmd.req, tol = S.set.aperture / view.k, p = s2w(s);
   if (r) {
     if (r.kind === 'point' || r.kind === 'number') { const q = snapPt ? { x: snapPt.x, y: snapPt.y, ...(snapPt.z !== undefined ? { z: snapPt.z } : {}) } : orthoP(r.base, p); lastPt = q; return r.resolve(q); }
-    if (r.kind === 'select') { const e = hitTest(p, tol); if (e) { if (shift || sel.has(e)) selDelG(e); else selAddG(e); setPrompt(`${r.prompt}: (เลือกแล้ว ${sel.size})`); redraw(); uiSync(); } else log('ไม่พบวัตถุตรงนั้น — เลื่อนเคอร์เซอร์ให้ทับเส้น'); return; }
+    if (r.kind === 'select') { const e = hitTest(p, tol); if (e) { if (shift || selRemove || sel.has(e)) selDelG(e); else selAddG(e); setPrompt(`${r.prompt}: (เลือกแล้ว ${sel.size})`); redraw(); uiSync(); } else log('ไม่พบวัตถุตรงนั้น — เลื่อนเคอร์เซอร์ให้ทับเส้น'); return; }
     if (r.kind === 'entity') { const e = hitTest(p, tol, r.filter || editable); if (e) return r.resolve({ e, p }); log('ไม่พบวัตถุตรงนั้น'); return; }
     return;
   }
@@ -1061,6 +1111,7 @@ function windowSelect(s0, s1, remove) {
   }
   const gs = new Set(hits.filter(e => e.grp).map(e => e.grp));
   const all = gs.size ? hits.concat(S.ents.filter(o => o.grp && gs.has(o.grp) && editable(o))) : hits;
+  if (selRemove && Cmd.req && Cmd.req.kind === 'select') remove = true;
   for (const e of all) { if (remove) sel.delete(e); else sel.add(e); }
   if (IS_TOUCH && hits.length) toast(`${remove ? 'ยกเลิก' : 'เลือก'} ${hits.length} วัตถุ · รวมเลือกอยู่ ${sel.size}`, 1400);
   if (Cmd.req && Cmd.req.kind === 'select') setPrompt(`${Cmd.req.prompt}: (เลือกแล้ว ${sel.size})`);
