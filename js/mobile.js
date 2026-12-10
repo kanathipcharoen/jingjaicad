@@ -43,7 +43,7 @@ const Mobile = (() => {
   }
   let lastSelKey = '';
   function sync() {
-    $('#btnTcur').classList.toggle('on', !!S.set.tcur); $('#btnBox').classList.toggle('on', !!S.set.boxSel || !!(Cmd.req && Cmd.req.kind === 'select')); $('#btnGps').classList.toggle('on', gps.on);
+    $('#btnTcur').classList.toggle('on', !!S.set.tcur); $('#btnBox').classList.toggle('on', !!S.set.boxSel || multiReq()); $('#btnGps').classList.toggle('on', gps.on);
     const r = Cmd.req;
     if (cursorOn()) {
       pick.hidden = false;

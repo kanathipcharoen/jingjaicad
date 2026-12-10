@@ -275,9 +275,17 @@ function draw() {
     ctx.strokeStyle = dark ? '#d0d0d0' : '#333'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx(r.base.x), sy(r.base.y)); ctx.lineTo(sx(cp.x), sy(cp.y)); ctx.stroke(); ctx.setLineDash([]);
   }
   if (gest && (gest.mode === 'window' || gest.mode === 'twin') && gest.s1) {
-    const a = gest.w0 || gest.s0, b = gest.s1, cross = b.x < a.x;
-    ctx.fillStyle = cross ? 'rgba(60,200,90,.12)' : 'rgba(60,120,255,.12)'; ctx.strokeStyle = cross ? '#4ccf6a' : '#4d8dff';
-    ctx.setLineDash(cross ? [5, 4] : []); ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.setLineDash([]);
+    const a = gest.w0 || gest.s0, b = gest.s1, mr = Cmd.req && Cmd.req.kind === 'entity' && Cmd.req.multi, cross = b.x < a.x;
+    if (mr && Cmd.req.fenceLine) { ctx.strokeStyle = '#fe914c'; ctx.lineWidth = 2; ctx.setLineDash([8, 5]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
+    else {
+      // แบบ CAD: Window (ซ้าย→ขวา) น้ำเงิน เส้นทึบ = ต้องอยู่ในกรอบทั้งตัว · Crossing (ขวา→ซ้าย) เขียว เส้นประ = แค่ทับก็เลือก
+      ctx.fillStyle = cross ? 'rgba(60,200,90,.14)' : 'rgba(60,120,255,.14)'; ctx.strokeStyle = cross ? '#4ccf6a' : '#4d8dff'; ctx.lineWidth = 1.5;
+      ctx.setLineDash(cross ? [6, 4] : []); ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.setLineDash([]);
+      if (Math.abs(b.x - a.x) > 30 || Math.abs(b.y - a.y) > 30) {   // ป้ายบอกโหมดข้างกรอบ
+        const tx = cross ? 'Crossing · ทับก็เลือก' : 'Window · ในกรอบทั้งตัว'; ctx.font = `12px ${FONT}`; const w = ctx.measureText(tx).width + 12, x = Math.min(b.x + 10, W - w - 4), y = Math.max(b.y - 26, 4);
+        ctx.fillStyle = cross ? 'rgba(30,110,50,.92)' : 'rgba(30,70,160,.92)'; ctx.fillRect(x, y, w, 20); ctx.fillStyle = '#fff'; ctx.fillText(tx, x + 6, y + 14);
+      }
+    }
   }
   if (snapPt) drawSnapMark(snapPt);
   if (typeof Mobile !== 'undefined') Mobile.beforeCursor(ctx);
@@ -423,7 +431,9 @@ const kwCodes = kw => (kw || []).map(k => Array.isArray(k) ? k[0] : k);
 const getPoint = (prompt, o = {}) => request({ kind: 'point', prompt, base: o.base, preview: o.preview, kw: o.kw, rubber: o.rubber });
 const getNum = (prompt, o = {}) => request({ kind: 'number', prompt, base: o.base, preview: o.preview, kw: o.kw, def: o.def, angle: o.angle, allowPt: o.allowPt, rubber: o.rubber });
 const getStr = (prompt, o = {}) => request({ kind: 'string', prompt, def: o.def, kw: o.kw });
-const getEnt = (prompt, o = {}) => request({ kind: 'entity', prompt, kw: o.kw, filter: o.filter });
+const getEnt = (prompt, o = {}) => request({ kind: 'entity', prompt, kw: o.kw, filter: o.filter, multi: o.multi, fenceLine: o.fenceLine });
+// คำขอที่ลากกรอบได้: เลือกวัตถุ หรือ เลือกวัตถุทีละชิ้นที่อนุญาตลากผ่านหลายชิ้น (TRIM/EXTEND)
+const multiReq = () => !!Cmd.req && (Cmd.req.kind === 'select' || (Cmd.req.kind === 'entity' && !!Cmd.req.multi));
 async function getSel(prompt = 'เลือกวัตถุ') {
   if (Cmd.pre && sel.size) { Cmd.pre = false; return [...sel].filter(editable); }
   Cmd.pre = false; sel.clear(); redraw();
@@ -559,11 +569,47 @@ function segParams(a, b, cutters) {
   }
   return ts;
 }
+let trimEdges = null;   // ขอบตัดที่ผู้ใช้เลือกเอง (null = ทุกวัตถุ แบบ Quick mode ของ CAD)
 function cuttersFor(e) {
   const b = bb(e), out = [];
-  for (const o of S.ents) { if (o === e || !visible(o)) continue; const q = bb(o); if (q[2] < b[0] || q[0] > b[2] || q[3] < b[1] || q[1] > b[3]) continue; out.push(...prims(o)); }
+  for (const o of S.ents) { if (o === e || !visible(o) || (trimEdges && !trimEdges.has(o))) continue; const q = bb(o); if (q[2] < b[0] || q[0] > b[2] || q[3] < b[1] || q[1] > b[3]) continue; out.push(...prims(o)); }
   return out;
 }
+// ลากผ่านหลายเส้น (TRIM/EXTEND): คืนจุดที่ใช้แทนการแตะ
+//  เส้น Fence = จุดที่เส้นลากตัดกับวัตถุ · กรอบ = กลางช่วงของวัตถุที่อยู่ในกรอบ (แบบ Crossing ของ CAD)
+function multiPicks(m, filter) {
+  const out = [], R = [Math.min(m.a.x, m.b.x), Math.min(m.a.y, m.b.y), Math.max(m.a.x, m.b.x), Math.max(m.a.y, m.b.y)];
+  const inR = q => q.x >= R[0] - 1e-9 && q.x <= R[2] + 1e-9 && q.y >= R[1] - 1e-9 && q.y <= R[3] + 1e-9;
+  const edges = [[{ x: R[0], y: R[1] }, { x: R[2], y: R[1] }], [{ x: R[2], y: R[1] }, { x: R[2], y: R[3] }], [{ x: R[2], y: R[3] }, { x: R[0], y: R[3] }], [{ x: R[0], y: R[3] }, { x: R[0], y: R[1] }]];
+  for (const e of S.ents) {
+    if (!filter(e)) continue; const q = bb(e); if (q[2] < R[0] || q[0] > R[2] || q[3] < R[1] || q[1] > R[3]) continue;
+    if (!m.line && m.win && !(q[0] >= R[0] && q[2] <= R[2] && q[1] >= R[1] && q[3] <= R[3])) continue;   // Window: เฉพาะที่อยู่ในกรอบทั้งตัว
+    for (const P of prims(e)) {
+      if (m.line) {
+        if (P.t === 's') { const r = Geo.segSeg(P.a, P.b, m.a, m.b); if (r) out.push({ e, p: { x: r.x, y: r.y } }); }
+        else for (const x of Geo.segCircle(m.a, m.b, P.c, P.r)) if (onArc(P, x)) out.push({ e, p: { x: x.x, y: x.y } });
+      } else if (P.t === 's') {
+        const ts = [0, 1]; for (const [c, d] of edges) { const r = Geo.segSeg(P.a, P.b, c, d); if (r) ts.push(r.t); } ts.sort((a, b) => a - b);
+        for (let i = 0; i < ts.length - 1; i++) { if (ts[i + 1] - ts[i] < 1e-9) continue; const t = (ts[i] + ts[i + 1]) / 2, p = { x: P.a.x + (P.b.x - P.a.x) * t, y: P.a.y + (P.b.y - P.a.y) * t }; if (inR(p)) out.push({ e, p }); }
+      } else {
+        const a1 = P.a1 === undefined ? 0 : P.a1, span = P.a1 === undefined ? Math.PI * 2 : Geo.normA(P.a2 - P.a1), N = 90; let run = null;
+        for (let i = 0; i <= N; i++) { const a = a1 + span * i / N, p = { x: P.c.x + P.r * Math.cos(a), y: P.c.y + P.r * Math.sin(a) }; if (inR(p)) (run = run || []).push(p); else if (run) { out.push({ e, p: run[run.length >> 1] }); run = null; } }
+        if (run) out.push({ e, p: run[run.length >> 1] });
+      }
+    }
+  }
+  return out;
+}
+// ทำ fn(วัตถุ, จุด) กับทุกจุดจากการลาก — นับเป็น Undo ครั้งเดียว
+function applyMulti(m, filter, fn, onePerEnt) {
+  const picks = multiPicks(m, filter), tol = 3 / view.k, done = new Set(); let n = 0; Cmd.marked = false;
+  for (const { e, p } of picks) {
+    const t = S.ents.includes(e) ? e : hitTest(p, tol, filter); if (!t || (onePerEnt && done.has(t))) continue;
+    if (fn(t, p) !== false) { n++; done.add(t); }
+  }
+  return n;
+}
+const trimmable = e => editable(e) && ['line', 'pline', 'circle', 'arc'].includes(e.type);
 function trimEnt(e, pick) {
   const cut = cuttersFor(e), eps = 1e-7, base = { layer: e.layer, color: e.color };
   const loHi = (ts, tp) => { let lo = null, hi = null; for (const t of ts) { if (t < tp - eps && (lo === null || t > lo)) lo = t; if (t > tp + eps && (hi === null || t < hi)) hi = t; } return [lo, hi]; };
@@ -792,14 +838,8 @@ const COMMANDS = {
       const o = offsetEnt(h.e, d, side); if (o) { mark(); addEnt(o); } else log('offset วัตถุนี้ไม่ได้', 'e'); redraw();
     }
   } },
-  TRIM: { th: 'ตัด', fn: async () => {
-    log('ใช้ทุกวัตถุเป็นขอบตัด — คลิกส่วนที่ต้องการตัดทิ้ง');
-    for (;;) { const h = await getEnt('เลือกส่วนที่จะตัดทิ้ง (Enter จบ)', { kw: [['U', 'ย้อน(U)']] }); if (!h) break; if (h === 'U') { if (undoStack.length) { restore(undoStack.pop()); } continue; } Cmd.marked = false; trimEnt(h.e, h.p); changed(); }
-  } },
-  EXTEND: { th: 'ยืด', fn: async () => {
-    log('ยืดไปชนวัตถุที่ใกล้ที่สุด — คลิกใกล้ปลายที่ต้องการยืด');
-    for (;;) { const h = await getEnt('เลือกปลายเส้นที่จะยืด (Enter จบ)'); if (!h) break; Cmd.marked = false; if (!extendEnt(h.e, h.p)) log('ไม่พบวัตถุที่จะยืดไปชน', 'e'); changed(); }
-  } },
+  TRIM: { th: 'ตัด', fn: () => trimExtend(true) },
+  EXTEND: { th: 'ยืด', fn: () => trimExtend(false) },
   ERASE: { th: 'ลบ', sel: true, fn: async () => { const L = await getSel('เลือกวัตถุที่จะลบ'); if (!L.length) return; mark(); delEnts(L); log(`ลบ ${L.length} วัตถุ`); } },
   EXPLODE: { th: 'ระเบิด', sel: true, fn: async () => {
     const L = await getSel('เลือกโพลีไลน์/เส้นบอกระยะ'); let n = 0;
@@ -825,7 +865,10 @@ const COMMANDS = {
   } },
   MATCHPROP: { th: 'คัดลอกคุณสมบัติ', fn: async () => {
     const h = await getEnt('เลือกวัตถุต้นแบบ'); if (!h) return;
-    for (;;) { const t = await getEnt('เลือกวัตถุปลายทาง (Enter จบ)'); if (!t) break; mark(); t.e.layer = h.e.layer; t.e.color = h.e.color; if (h.e.h && t.e.type === 'text') t.e.h = h.e.h; redraw(); }
+    const src = h.e; sel.clear(); redraw();
+    await request({ kind: 'select', prompt: 'เลือกวัตถุปลายทาง (แตะหรือลากคลุมได้หลายชิ้น) แล้วกด Enter' });
+    const L = [...sel].filter(e => e !== src && editable(e)); sel.clear();
+    if (L.length) { mark(); for (const t of L) { t.layer = src.layer; t.color = src.color; if (src.h && t.type === 'text') t.h = src.h; touch(t); } log(`คัดลอกคุณสมบัติไป ${L.length} วัตถุ`, 'r'); }
   } },
   DIST: { th: 'วัดระยะ', fn: async () => {
     const a = await getPoint('จุดที่ 1'); if (!a) return; const b = await getPoint('จุดที่ 2', { base: a }); if (!b) return;
@@ -914,6 +957,33 @@ const COMMANDS = {
   } },
   BOXSEL: { th: 'ลากเลือก', instant: true, fn: () => setBoxSel(!S.set.boxSel) }
 };
+// TRIM / EXTEND แบบ CAD: แตะทีละเส้น หรือลากกรอบ/เส้น Fence ผ่านหลายเส้น, เลือกขอบตัด/ขอบชนเองได้ (T)
+async function trimExtend(isTrim) {
+  const W1 = isTrim ? 'ตัด' : 'ยืด';
+  let fence = false; trimEdges = null; sel.clear();
+  log(`${isTrim ? 'TRIM' : 'EXTEND'}: ขอบ${isTrim ? 'ตัด' : 'ชน'} = ทุกวัตถุ · แตะ${isTrim ? 'ส่วนที่จะตัดทิ้ง' : 'ใกล้ปลายที่จะยืด'} หรือลากกรอบ: ขวา→ซ้าย (เขียว Crossing) = เส้นที่ทับกรอบ, ซ้าย→ขวา (น้ำเงิน Window) = เฉพาะเส้นที่อยู่ในกรอบทั้งตัว · F = สลับเป็นลากเส้นแนว (Fence) · T = เลือกขอบ${isTrim ? 'ตัด' : 'ชน'}เอง`);
+  try {
+    for (;;) {
+      const h = await getEnt(`${isTrim ? 'แตะส่วนที่จะตัดทิ้ง' : 'แตะใกล้ปลายที่จะยืด'} หรือลาก${fence ? 'เส้นแนว (Fence)' : 'กรอบ'}ผ่านหลายเส้น${trimEdges ? ` [ขอบ ${trimEdges.size} ชิ้น]` : ''} (Enter จบ)`,
+        { multi: true, fenceLine: fence, filter: trimmable, kw: [['U', 'ย้อน(U)'], ['F', fence ? 'ลากกรอบ(F)' : 'ลากเส้นแนว(F)'], ['T', `เลือกขอบ${isTrim ? 'ตัด' : 'ชน'}(T)`]] });
+      if (!h) break;
+      if (h === 'U') { if (undoStack.length) restore(undoStack.pop()); continue; }
+      if (h === 'F') { fence = !fence; continue; }
+      if (h === 'T') {
+        sel.clear(); redraw();
+        await request({ kind: 'select', prompt: `เลือกขอบ${isTrim ? 'ตัด' : 'ชน'} (ลากคลุมได้) แล้วกด Enter — ไม่เลือก = ทุกวัตถุ` });
+        trimEdges = sel.size ? new Set(sel) : null; log(trimEdges ? `ใช้ขอบ ${trimEdges.size} ชิ้น` : 'ใช้ทุกวัตถุเป็นขอบ'); redraw(); continue;
+      }
+      if (h.multi) {
+        const n = isTrim ? applyMulti(h, trimmable, (e, p) => trimEnt(e, p)) : applyMulti(h, e => trimmable(e) && (e.type === 'line' || e.type === 'pline'), (e, p) => extendEnt(e, p), true);
+        log(n ? `${W1} ${n} ตำแหน่ง` : `ไม่มีเส้นที่${W1}ได้ในแนวที่ลาก`, n ? 'r' : 'e');
+      } else { Cmd.marked = false; if (isTrim) trimEnt(h.e, h.p); else if (!extendEnt(h.e, h.p)) log('ไม่พบวัตถุที่จะยืดไปชน', 'e'); }
+      if (trimEdges) for (const e of [...trimEdges]) if (!S.ents.includes(e)) trimEdges.delete(e);
+      if (trimEdges) trimEdges.forEach(e => sel.add(e));
+      changed();
+    }
+  } finally { trimEdges = null; sel.clear(); redraw(); }
+}
 function setBoxSel(v) {
   S.set.boxSel = !!v; if (typeof IO !== 'undefined') IO.scheduleSave(); mSync(); redraw();
   toast(v ? 'โหมดลากเลือก ⬚ เปิด: ลากนิ้วคลุมวัตถุ · ซ้าย→ขวา = เลือกที่อยู่ในกรอบทั้งตัว · ขวา→ซ้าย = แตะโดนก็เลือก · ใช้สองนิ้วเลื่อน/ซูมแบบ' : 'ปิดโหมดลากเลือก: ลากนิ้วเดียวกลับมาเลื่อนแบบ', 4000);
@@ -961,10 +1031,11 @@ function gripEdit(g) {
 }
 const tcurOn = () => !!S.set.tcur;   // โหมดเคอร์เซอร์ลากแบบเมาส์ (มือถือ)
 // ลากนิ้วเดียวเป็นกรอบเลือก: เมื่อเปิดโหมด ⬚ (ไม่มีคำสั่งค้าง) หรือเมื่อคำสั่งกำลังถามให้เลือกวัตถุ (ย้าย/คัดลอก/ลบ ฯลฯ)
-const boxNow = () => !panMode && (Cmd.req ? Cmd.req.kind === 'select' : !!S.set.boxSel);
+const boxNow = () => !panMode && (Cmd.req ? multiReq() : !!S.set.boxSel);
 function clampS(p) { return { x: Math.max(2, Math.min(W - 2, p.x)), y: Math.max(2, Math.min(H - 2, p.y)) }; }
 function clickAtCursor() { click(cursorS, false); }
 function windowSelect(s0, s1, remove) {
+  const rq = Cmd.req; if (rq && rq.kind === 'entity' && rq.multi) return rq.resolve({ multi: true, a: s2w(s0), b: s2w(s1), line: !!rq.fenceLine, win: s1.x >= s0.x });
   const a = s2w(s0), b = s2w(s1), R = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)], cross = s1.x < s0.x;
   const inR = q => q.x >= R[0] && q.x <= R[2] && q.y >= R[1] && q.y <= R[3];
   const edges = [[{ x: R[0], y: R[1] }, { x: R[2], y: R[1] }], [{ x: R[2], y: R[1] }, { x: R[2], y: R[3] }], [{ x: R[2], y: R[3] }, { x: R[0], y: R[3] }], [{ x: R[0], y: R[3] }, { x: R[0], y: R[1] }]];
@@ -1004,10 +1075,10 @@ cv.addEventListener('pointerdown', ev => {
   } else if (tcurOn() && !panMode) {
     // โหมดเคอร์เซอร์: ลากนิ้วเดียว = เลื่อนเคอร์เซอร์ (ไม่บังตำแหน่ง), แตะเฉยๆ = คลิกตรงนิ้ว
     gest = { mode: 'tc', s0: s, c0: { ...cursorS }, t0: Date.now(), moved: false, touch: true };
-    lpTimer = setTimeout(() => { if (gest && gest.mode === 'tc' && !gest.moved && (!Cmd.req || Cmd.req.kind === 'select')) { gest.mode = 'twin'; gest.w0 = { ...cursorS }; gest.s1 = { ...cursorS }; navigator.vibrate && navigator.vibrate(25); redraw(); } }, 500);
+    lpTimer = setTimeout(() => { if (gest && gest.mode === 'tc' && !gest.moved && (!Cmd.req || multiReq())) { gest.mode = 'twin'; gest.w0 = { ...cursorS }; gest.s1 = { ...cursorS }; navigator.vibrate && navigator.vibrate(25); redraw(); } }, 500);
   } else {
     gest = { mode: 'tap', s0: s, touch: true, v0: { ...view } };
-    if (!panMode) lpTimer = setTimeout(() => { if (gest && gest.mode === 'tap' && (!Cmd.req || Cmd.req.kind === 'select')) { gest.mode = 'window'; gest.s1 = gest.s0; navigator.vibrate && navigator.vibrate(25); redraw(); } }, 450);
+    if (!panMode) lpTimer = setTimeout(() => { if (gest && gest.mode === 'tap' && (!Cmd.req || multiReq())) { gest.mode = 'window'; gest.s1 = gest.s0; navigator.vibrate && navigator.vibrate(25); redraw(); } }, 450);
     else gest.mode = 'pan';
   }
 });
@@ -1033,7 +1104,7 @@ cv.addEventListener('pointermove', ev => {
       clearTimeout(lpTimer);
       if (gest.touch && gest.box) { gest = { mode: 'window', s0: gest.s0, s1: s }; navigator.vibrate && navigator.vibrate(15); }
       else if (gest.touch) { gest = { mode: 'pan', s0: gest.s0, v0: gest.v0 }; view.x = gest.v0.x - (s.x - gest.s0.x) / view.k; view.y = gest.v0.y + (s.y - gest.s0.y) / view.k; }
-      else if (!Cmd.req || Cmd.req.kind === 'select') gest = { mode: 'window', s0: gest.s0, s1: s, shift: gest.shift };
+      else if (!Cmd.req || multiReq()) gest = { mode: 'window', s0: gest.s0, s1: s, shift: gest.shift };
       else gest.mode = 'none';
     }
   } else if (gest.mode === 'window') gest.s1 = s;
