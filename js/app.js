@@ -47,6 +47,12 @@ function setBB(e, b) { Object.defineProperty(e, '_bb', { value: b, writable: tru
 function entColor(e) { let c = e.color || (S.layers[e.layer] || {}).color || '#ffffff'; if (S.set.bg === 'light' && isWhite(c)) c = '#000000'; return c; }
 const visible = e => { const L = S.layers[e.layer]; return !L || L.on; };
 const editable = e => { const L = S.layers[e.layer]; return !L || (L.on && !L.lock); };
+// ---- กลุ่มวัตถุ (GROUP): วัตถุที่มี grp เดียวกันถูกเลือก/ยกเลิกพร้อมกัน ----
+const grpOf = e => e.grp ? S.ents.filter(o => o.grp === e.grp) : [e];
+function selAddG(e) { for (const o of grpOf(e)) if (editable(o)) sel.add(o); }
+function selDelG(e) { for (const o of grpOf(e)) sel.delete(o); }
+function newGrp() { let m = 0; for (const e of S.ents) if (e.grp > m) m = e.grp; return m + 1; }
+function regroup(list) { const map = new Map(); let n = newGrp(); for (const e of list) if (e.grp) { if (!map.has(e.grp)) map.set(e.grp, n++); e.grp = map.get(e.grp); } return list; }
 
 const mctx = document.createElement('canvas').getContext('2d');
 function textW(s, h) { mctx.font = `100px ${FONT}`; let w = 0; for (const ln of String(s).split('\n')) w = Math.max(w, mctx.measureText(ln).width); return w / 100 * h; }
@@ -259,6 +265,10 @@ function draw() {
   }
   ctx.setLineDash([]);
   if (sel.size && sel.size <= 400 && !Cmd.req) { ctx.fillStyle = '#2f7fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; const g = IS_TOUCH ? 6 : 4; for (const e of sel) for (const q of grips(e)) { ctx.fillRect(sx(q.x) - g, sy(q.y) - g, g * 2, g * 2); } }
+  if (sel.size) {   // กรอบประของกลุ่มที่ถูกเลือก
+    const G = new Map(); for (const e of sel) if (e.grp) { const b = bb(e), o = G.get(e.grp); G.set(e.grp, o ? [Math.min(o[0], b[0]), Math.min(o[1], b[1]), Math.max(o[2], b[2]), Math.max(o[3], b[3])] : [...b]); }
+    if (G.size) { ctx.strokeStyle = '#f5b544'; ctx.lineWidth = 1.2; ctx.setLineDash([7, 4]); for (const b of G.values()) ctx.strokeRect(sx(b[0]) - 8, sy(b[3]) - 8, sx(b[2]) - sx(b[0]) + 16, sy(b[1]) - sy(b[3]) + 16); ctx.setLineDash([]); }
+  }
   const r = Cmd.req, cp = curPick();
   if (r && r.preview && cp) { try { for (const t of (r.preview(cp) || [])) drawEnt(t, '#7fd3ff', false); } catch (err) { /* ไม่ต้องทำอะไร */ } }
   if (r && r.base && cp && (r.kind === 'point' || r.kind === 'number') && r.rubber !== false) {
@@ -724,7 +734,7 @@ const COMMANDS = {
     const b = await getPoint('จุดฐาน'); if (!b) return;
     for (;;) {
       const t = await getPoint('จุดปลายทาง (Enter จบ)', { base: b, preview: q => moved(L, MX.tr(q.x - b.x, q.y - b.y)) }); if (!t) break;
-      mark(); moved(L, MX.tr(t.x - b.x, t.y - b.y)).forEach(addEnt); redraw();
+      mark(); regroup(moved(L, MX.tr(t.x - b.x, t.y - b.y))).forEach(addEnt); redraw();
     }
   } },
   ROTATE: { th: 'หมุน', sel: true, fn: async () => {
@@ -757,7 +767,7 @@ const COMMANDS = {
     const a = await getPoint('จุดแรกของแนวสะท้อน'); if (!a) return;
     const b = await getPoint('จุดที่สองของแนวสะท้อน', { base: a, preview: q => Geo.dist(a, q) > 0 ? moved(L, MX.mir(a, q)) : [] }); if (!b) return;
     const del = await yesNo('ลบวัตถุต้นฉบับ?', 'N'); mark();
-    if (del) L.forEach(e => xformEnt(e, MX.mir(a, b))); else moved(L, MX.mir(a, b)).forEach(addEnt);
+    if (del) L.forEach(e => xformEnt(e, MX.mir(a, b))); else regroup(moved(L, MX.mir(a, b))).forEach(addEnt);
   } },
   ALIGN: { th: 'จัดแนว (AL)', sel: true, fn: async () => {
     const L = await getSel('เลือกวัตถุที่จะจัดแนว'); if (!L.length) return;
@@ -892,14 +902,28 @@ const COMMANDS = {
   REGEN: { instant: true, fn: () => { S.ents.forEach(touch); redraw(); } },
   SNAP: { instant: true, fn: () => toggleSnap() },
   ORTHO: { instant: true, fn: () => toggleOrtho() },
-  SELECTALL: { th: 'เลือกทั้งหมด', instant: true, fn: () => { S.ents.filter(editable).forEach(e => sel.add(e)); redraw(); log(`เลือก ${sel.size} วัตถุ`); } }
+  SELECTALL: { th: 'เลือกทั้งหมด', instant: true, fn: () => { S.ents.filter(editable).forEach(e => sel.add(e)); redraw(); log(`เลือก ${sel.size} วัตถุ`); } },
+  GROUP: { th: 'รวมกลุ่ม', sel: true, fn: async () => {
+    const L = await getSel('เลือกวัตถุที่จะรวมเป็นกลุ่ม (ลากคลุมได้)'); if (L.length < 2) { if (L.length) log('ต้องเลือกอย่างน้อย 2 วัตถุ', 'e'); return; }
+    mark(); const g = newGrp(); L.forEach(e => { e.grp = g; }); L.forEach(e => sel.add(e));
+    log(`รวมเป็นกลุ่มที่ ${g}: ${L.length} วัตถุ — แตะชิ้นใดก็เลือกทั้งกลุ่ม (แยกกลุ่ม = UNGROUP)`, 'r');
+  } },
+  UNGROUP: { th: 'แยกกลุ่ม', sel: true, fn: async () => {
+    const L = await getSel('เลือกกลุ่มที่จะแยก'); const G = L.filter(e => e.grp); if (!G.length) { if (L.length) log('วัตถุที่เลือกไม่ได้อยู่ในกลุ่ม', 'e'); return; }
+    const n = new Set(G.map(e => e.grp)).size; mark(); G.forEach(e => { delete e.grp; }); log(`แยก ${n} กลุ่ม (${G.length} วัตถุ)`, 'r');
+  } },
+  BOXSEL: { th: 'ลากเลือก', instant: true, fn: () => setBoxSel(!S.set.boxSel) }
 };
+function setBoxSel(v) {
+  S.set.boxSel = !!v; if (typeof IO !== 'undefined') IO.scheduleSave(); mSync(); redraw();
+  toast(v ? 'โหมดลากเลือก ⬚ เปิด: ลากนิ้วคลุมวัตถุ · ซ้าย→ขวา = เลือกที่อยู่ในกรอบทั้งตัว · ขวา→ซ้าย = แตะโดนก็เลือก · ใช้สองนิ้วเลื่อน/ซูมแบบ' : 'ปิดโหมดลากเลือก: ลากนิ้วเดียวกลับมาเลื่อนแบบ', 4000);
+}
 const ALIAS = {
   L: 'LINE', PL: 'PLINE', C: 'CIRCLE', A: 'ARC', REC: 'RECTANG', PO: 'POINT', T: 'TEXT', DT: 'TEXT', MT: 'TEXT', DIM: 'DIMALIGNED', DAL: 'DIMALIGNED',
   M: 'MOVE', CO: 'COPY', CP: 'COPY', RO: 'ROTATE', SC: 'SCALE', MI: 'MIRROR', AL: 'ALIGN', O: 'OFFSET', TR: 'TRIM', EX: 'EXTEND',
   E: 'ERASE', DEL: 'ERASE', X: 'EXPLODE', J: 'JOIN', MA: 'MATCHPROP', DI: 'DIST', INV: 'DIST', AA: 'AREA', LI: 'LIST', TRAV: 'BD', II: 'INTERS',
   Z: 'ZOOM', P: 'PAN', U: 'UNDO', F3: 'SNAP', F8: 'ORTHO', OS: 'OSNAP', LA: 'LAYER', PT: 'POINTS', PR: 'PROPERTIES', ST: 'SETTINGS', '?': 'HELP',
-  OP: 'OPEN', IMPORT: 'OPEN', DXFOUT: 'EXPORT', PRINT: 'PLOT', PDF: 'PLOT', CTRLA: 'SELECTALL'
+  OP: 'OPEN', IMPORT: 'OPEN', DXFOUT: 'EXPORT', PRINT: 'PLOT', PDF: 'PLOT', CTRLA: 'SELECTALL', G: 'GROUP', UG: 'UNGROUP', BOX: 'BOXSEL'
 };
 
 // ======================= เมาส์ / สัมผัส =======================
@@ -916,14 +940,14 @@ function click(s, shift) {
   const r = Cmd.req, tol = S.set.aperture / view.k, p = s2w(s);
   if (r) {
     if (r.kind === 'point' || r.kind === 'number') { const q = snapPt ? { x: snapPt.x, y: snapPt.y, ...(snapPt.z !== undefined ? { z: snapPt.z } : {}) } : orthoP(r.base, p); lastPt = q; return r.resolve(q); }
-    if (r.kind === 'select') { const e = hitTest(p, tol); if (e) { if (shift || sel.has(e)) sel.delete(e); else sel.add(e); setPrompt(`${r.prompt}: (เลือกแล้ว ${sel.size})`); redraw(); uiSync(); } else log('ไม่พบวัตถุตรงนั้น — เลื่อนเคอร์เซอร์ให้ทับเส้น'); return; }
+    if (r.kind === 'select') { const e = hitTest(p, tol); if (e) { if (shift || sel.has(e)) selDelG(e); else selAddG(e); setPrompt(`${r.prompt}: (เลือกแล้ว ${sel.size})`); redraw(); uiSync(); } else log('ไม่พบวัตถุตรงนั้น — เลื่อนเคอร์เซอร์ให้ทับเส้น'); return; }
     if (r.kind === 'entity') { const e = hitTest(p, tol, r.filter || editable); if (e) return r.resolve({ e, p }); log('ไม่พบวัตถุตรงนั้น'); return; }
     return;
   }
   const g = gripAt(s);
   if (g) return gripEdit(g);
   const e = hitTest(p, tol);
-  if (e) { if (shift && sel.has(e)) sel.delete(e); else sel.add(e); }
+  if (e) { if (shift && sel.has(e)) selDelG(e); else selAddG(e); }
   else if (!shift) sel.clear();
   redraw(); uiSync();
 }
@@ -936,13 +960,15 @@ function gripEdit(g) {
   const keep = [...sel]; runCommand('__GRIP').then(() => { keep.forEach(e => S.ents.includes(e) && sel.add(e)); redraw(); uiSync(); });
 }
 const tcurOn = () => !!S.set.tcur;   // โหมดเคอร์เซอร์ลากแบบเมาส์ (มือถือ)
+// ลากนิ้วเดียวเป็นกรอบเลือก: เมื่อเปิดโหมด ⬚ (ไม่มีคำสั่งค้าง) หรือเมื่อคำสั่งกำลังถามให้เลือกวัตถุ (ย้าย/คัดลอก/ลบ ฯลฯ)
+const boxNow = () => !panMode && (Cmd.req ? Cmd.req.kind === 'select' : !!S.set.boxSel);
 function clampS(p) { return { x: Math.max(2, Math.min(W - 2, p.x)), y: Math.max(2, Math.min(H - 2, p.y)) }; }
 function clickAtCursor() { click(cursorS, false); }
 function windowSelect(s0, s1, remove) {
   const a = s2w(s0), b = s2w(s1), R = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)], cross = s1.x < s0.x;
   const inR = q => q.x >= R[0] && q.x <= R[2] && q.y >= R[1] && q.y <= R[3];
   const edges = [[{ x: R[0], y: R[1] }, { x: R[2], y: R[1] }], [{ x: R[2], y: R[1] }, { x: R[2], y: R[3] }], [{ x: R[2], y: R[3] }, { x: R[0], y: R[3] }], [{ x: R[0], y: R[3] }, { x: R[0], y: R[1] }]];
-  let n = 0;
+  const hits = [];
   for (const e of S.ents) {
     if (!editable(e)) continue; const q = bb(e);
     let hit = q[0] >= R[0] && q[2] <= R[2] && q[1] >= R[1] && q[3] <= R[3];
@@ -953,8 +979,12 @@ function windowSelect(s0, s1, remove) {
         else if (edges.some(([c, d]) => Geo.segCircle(c, d, P.c, P.r).some(x => onArc(P, x))) || (P.a1 === undefined ? false : inR({ x: P.c.x + P.r * Math.cos(P.a1), y: P.c.y + P.r * Math.sin(P.a1) }))) { hit = true; break; }
       }
     }
-    if (hit) { if (remove) sel.delete(e); else sel.add(e); n++; }
+    if (hit) hits.push(e);
   }
+  const gs = new Set(hits.filter(e => e.grp).map(e => e.grp));
+  const all = gs.size ? hits.concat(S.ents.filter(o => o.grp && gs.has(o.grp) && editable(o))) : hits;
+  for (const e of all) { if (remove) sel.delete(e); else sel.add(e); }
+  if (IS_TOUCH && hits.length) toast(`${remove ? 'ยกเลิก' : 'เลือก'} ${hits.length} วัตถุ · รวมเลือกอยู่ ${sel.size}`, 1400);
   if (Cmd.req && Cmd.req.kind === 'select') setPrompt(`${Cmd.req.prompt}: (เลือกแล้ว ${sel.size})`);
   redraw(); uiSync();
 }
@@ -968,6 +998,9 @@ cv.addEventListener('pointerdown', ev => {
     if (ev.button === 1 || (ev.button === 0 && panMode)) gest = { mode: 'pan', s0: s, v0: { ...view } };
     else if (ev.button === 2) { gest = null; submit(Cmd.req ? '' : ''); }
     else gest = { mode: 'tap', s0: s, shift: ev.shiftKey };
+  } else if (boxNow()) {
+    // โหมดลากเลือก: ลากนิ้วเดียว = กรอบเลือก (ซ้าย→ขวา คลุมทั้งตัว, ขวา→ซ้าย ตัดผ่าน) · สองนิ้ว = เลื่อน/ซูม
+    gest = { mode: 'tap', s0: s, touch: true, box: true, v0: { ...view } };
   } else if (tcurOn() && !panMode) {
     // โหมดเคอร์เซอร์: ลากนิ้วเดียว = เลื่อนเคอร์เซอร์ (ไม่บังตำแหน่ง), แตะเฉยๆ = คลิกตรงนิ้ว
     gest = { mode: 'tc', s0: s, c0: { ...cursorS }, t0: Date.now(), moved: false, touch: true };
@@ -998,7 +1031,8 @@ cv.addEventListener('pointermove', ev => {
   } else if (gest.mode === 'tap') {
     if (Math.hypot(s.x - gest.s0.x, s.y - gest.s0.y) > (gest.touch ? 10 : 5)) {
       clearTimeout(lpTimer);
-      if (gest.touch) { gest = { mode: 'pan', s0: gest.s0, v0: gest.v0 }; view.x = gest.v0.x - (s.x - gest.s0.x) / view.k; view.y = gest.v0.y + (s.y - gest.s0.y) / view.k; }
+      if (gest.touch && gest.box) { gest = { mode: 'window', s0: gest.s0, s1: s }; navigator.vibrate && navigator.vibrate(15); }
+      else if (gest.touch) { gest = { mode: 'pan', s0: gest.s0, v0: gest.v0 }; view.x = gest.v0.x - (s.x - gest.s0.x) / view.k; view.y = gest.v0.y + (s.y - gest.s0.y) / view.k; }
       else if (!Cmd.req || Cmd.req.kind === 'select') gest = { mode: 'window', s0: gest.s0, s1: s, shift: gest.shift };
       else gest.mode = 'none';
     }

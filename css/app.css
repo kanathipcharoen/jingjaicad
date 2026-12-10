@@ -1,7 +1,8 @@
 :root{
-  --bg:#16191d; --bg2:#1f242a; --bg3:#2a3038; --line:#38404a; --fg:#e6e9ed; --fg2:#9aa4b0;
-  --acc:#2f9e5b; --acc2:#3fbf72; --warn:#e5a13a; --danger:#e0564f; --blue:#4da3ff;
-  --font: "Leelawadee UI","Noto Sans Thai","Sarabun",Tahoma,system-ui,sans-serif;
+  --bg:#0d1116; --bg2:#141a21; --bg3:#1c232c; --line:#27303b; --fg:#e7ecf1; --fg2:#8996a5;
+  --acc:#1e9e56; --acc2:#3ddc84; --warn:#f5b544; --danger:#ef5350; --blue:#4aa3ff;
+  --glass:rgba(20,26,33,.82); --r:10px; --shadow:0 10px 30px rgba(0,0,0,.45);
+  --font: "Leelawadee UI","Noto Sans Thai","Sarabun",-apple-system,"Segoe UI",Tahoma,system-ui,sans-serif;
   --mono: Consolas,"Cascadia Mono","Roboto Mono",monospace;
 }
 *{box-sizing:border-box}
@@ -172,3 +173,162 @@ button.danger{background:#5a2320;border-color:var(--danger);color:#ffd9d6}
 .cdot.on{outline:3px solid var(--acc2);outline-offset:2px}
 .cprev{display:inline-block;min-width:60px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;font-family:var(--mono);font-size:12px}
 .fdItem{display:block;width:100%;text-align:left;margin:3px 0;white-space:normal}
+
+/* =====================================================================
+   ธีม v8 — หน้าตาทันสมัย (ทับค่าด้านบน)
+   ===================================================================== */
+html,body{background:var(--bg);letter-spacing:.1px}
+button{background:var(--bg3);border:1px solid var(--line);border-radius:8px;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+button:hover{border-color:#3a4654;background:#222a34}
+button.pri{background:linear-gradient(180deg,#22b062,#1a8c4c);border-color:#2fca74;color:#fff;box-shadow:0 2px 10px rgba(30,158,86,.35)}
+input,select,textarea{background:#0a0e12;border:1px solid var(--line);border-radius:8px}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(61,220,132,.55);outline-offset:-1px}
+#app svg,#home svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* แถบบน */
+#topbar{background:linear-gradient(180deg,#161d25,#121820);border-bottom:1px solid var(--line);padding:6px 10px;gap:10px;box-shadow:0 1px 0 rgba(255,255,255,.02)}
+.brand{background:none;border:none;padding:2px 6px 2px 2px;color:var(--fg);font-size:15px;letter-spacing:.2px;gap:8px}
+.brand:hover{background:rgba(255,255,255,.04)}
+.brand img{width:28px;height:28px;border-radius:7px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.brand b{color:var(--acc2);font-weight:800}
+.tb-scroll{gap:2px;scrollbar-width:none}
+.tb-scroll::-webkit-scrollbar{display:none}
+.tb-scroll button.ic{display:flex;align-items:center;gap:6px;background:transparent;border-color:transparent;color:#c5ced8;padding:6px 10px;border-radius:8px;font-size:13px}
+.tb-scroll button.ic:hover{background:rgba(255,255,255,.06);color:#fff}
+.tb-scroll button.ic svg{width:18px;height:18px;flex:none}
+.tb-scroll button.sq{padding:6px 8px}
+.sep{background:var(--line);margin:4px 6px}
+
+/* แถบเครื่องมือซ้าย */
+#toolbar{background:#11161c;border-right:1px solid var(--line);padding:8px 6px;gap:3px;scrollbar-width:thin;scrollbar-color:#2a333e transparent}
+#toolbar::-webkit-scrollbar,#history::-webkit-scrollbar,#panelBody::-webkit-scrollbar{width:6px}
+#toolbar::-webkit-scrollbar-thumb,#history::-webkit-scrollbar-thumb,#panelBody::-webkit-scrollbar-thumb{background:#2a333e;border-radius:3px}
+#toolbar .grp{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:#6c7886;padding:8px 2px 2px;font-weight:600}
+#toolbar button{border-radius:9px;color:#c5ced8}
+#toolbar button:hover{background:#1d252f;border-color:#2c3642;color:#fff}
+#toolbar button.active{background:rgba(61,220,132,.14);border-color:var(--acc2);color:var(--acc2)}
+
+/* ปุ่มลอยบนแบบ */
+#viewbtns{right:12px;bottom:12px;gap:0;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:4px;box-shadow:var(--shadow);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#viewbtns button{width:42px;height:42px;background:transparent;border:1px solid transparent;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#cfd7e0}
+#viewbtns button svg{width:21px;height:21px}
+#viewbtns button:hover{background:rgba(255,255,255,.06)}
+#viewbtns button.on{background:rgba(74,163,255,.18);border-color:rgba(74,163,255,.6);color:#9fd0ff}
+#btnBox.on{background:rgba(245,181,68,.16)!important;border-color:rgba(245,181,68,.7)!important;color:#ffd58a!important}
+#toast{background:var(--glass);border:1px solid rgba(61,220,132,.5);border-radius:12px;font-family:var(--font);font-size:13.5px;padding:9px 16px;box-shadow:var(--shadow);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+
+/* แถบคำสั่งล่าง */
+#cmdbar{background:#11161c;border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+#history{color:#7f8c9b}
+.cmdrow{gap:8px}
+#prompt{color:var(--acc2);font-weight:600}
+#cmdin{background:#0a0e12;border-radius:10px;padding:8px 12px;border-color:#2a3440}
+.cmdrow>button{width:42px;height:38px;border-radius:10px}
+#btnEsc{background:transparent}
+#kw button{background:rgba(61,220,132,.1);border-color:rgba(61,220,132,.4);border-radius:999px;color:#bff0cf}
+#status{gap:6px}
+#status button,#status select{border-radius:999px;background:#161d25}
+#coord{background:#0a0e12;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.tog.on{background:rgba(61,220,132,.15)!important;border-color:rgba(61,220,132,.65)!important;color:#aef2c8}
+
+/* แผงข้าง / หน้าต่าง */
+#panel{background:#121820;border-left:1px solid var(--line);top:50px;box-shadow:-12px 0 40px rgba(0,0,0,.45)}
+.panel-head,.modal-head{padding:12px 16px;font-size:15px}
+.panel-head button,.modal-head button{background:transparent;border-color:transparent;border-radius:8px;font-size:15px}
+.panel-head button:hover,.modal-head button:hover{background:rgba(255,255,255,.07)}
+#modal{background:rgba(5,8,11,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.modal-box{background:#141a21;border:1px solid #2b3540;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.55);overflow:hidden;animation:pop .16s ease-out}
+#modalBody{padding:14px 16px}
+#modalBtns{padding:12px 16px;background:#11161c}
+#modalBtns button{padding:8px 16px;border-radius:10px}
+@keyframes pop{from{transform:scale(.97);opacity:0}to{transform:none;opacity:1}}
+h4{color:var(--acc2);letter-spacing:.2px}
+table.t th{background:#1a212a}
+.tblwrap{border-radius:10px}
+
+/* แถบเลือกวัตถุ (มือถือ/แท็บเล็ต) */
+#selbar{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:var(--shadow);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);scrollbar-width:none}
+#selbar .cnt{background:rgba(74,163,255,.15);color:#9fd0ff;border-radius:999px;padding:5px 11px;font-size:13px}
+#selbar button{border-radius:10px;background:#1b222b}
+#selbar button.grpb{background:rgba(245,181,68,.14);border-color:rgba(245,181,68,.6);color:#ffd58a}
+#pickBtn{background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:999px;box-shadow:var(--shadow)}
+#osPop{border-radius:16px;background:#141a21;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+
+@media (max-width:760px), (pointer:coarse) and (max-height:500px){
+  #topbar{padding:5px 6px;gap:4px}
+  .tb-scroll button.ic{padding:7px 9px}
+  .tb-scroll button.ic span{display:none}
+  .tb-scroll button.ic svg{width:21px;height:21px}
+  #app #tbtabs{background:#11161c;padding-top:3px}
+  #tbtabs button.on{box-shadow:none;background:rgba(61,220,132,.1);border-radius:12px}
+  #toolbar{background:rgba(18,24,31,.96);border:1px solid #2b3540;border-radius:18px;box-shadow:0 -10px 40px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  #toolbar button{border-radius:12px}
+  #panel{border-radius:18px 18px 0 0;top:auto}
+  #viewbtns{right:8px;bottom:8px}
+  #status>*{flex:none}
+  #coord{padding:2px 8px}
+  #viewbtns button{width:44px;height:44px}
+}
+
+/* =================== หน้าแรก (ปกแอป) =================== */
+#home{position:fixed;inset:0;z-index:40;overflow-y:auto;background:#090d11;color:var(--fg);-webkit-overflow-scrolling:touch}
+#home[hidden]{display:none}
+body.home-on #app{visibility:hidden}
+.hm-bg{position:fixed;inset:0;pointer-events:none;
+  background:
+    radial-gradient(900px 520px at 85% -10%,rgba(30,158,86,.28),transparent 60%),
+    radial-gradient(700px 500px at -10% 110%,rgba(74,163,255,.16),transparent 60%),
+    linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/32px 32px,
+    #090d11}
+.hm-bg::after{content:"";position:absolute;inset:0;opacity:.5;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600' viewBox='0 0 900 600'%3E%3Cg fill='none' stroke='%233ddc84' stroke-opacity='.13' stroke-width='1.2'%3E%3Cpath d='M-20 420c120-60 200 40 330-10s170-150 300-120 200 90 320 40'/%3E%3Cpath d='M-20 460c130-50 210 50 340 0s180-140 300-110 210 100 330 50'/%3E%3Cpath d='M-20 500c140-40 220 60 350 10s190-130 300-100 220 110 340 60'/%3E%3Cpath d='M-20 380c110-70 190 30 320-20s160-160 300-130 190 80 310 30'/%3E%3Cpath d='M-20 340c100-80 180 20 310-30s150-170 300-140 180 70 300 20'/%3E%3C/g%3E%3C/svg%3E") right bottom/cover no-repeat}
+.hm-wrap{position:relative;max-width:880px;margin:0 auto;padding:calc(40px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:22px;min-height:100%}
+.hm-hero{display:flex;align-items:center;gap:18px;animation:rise .4s ease-out}
+#home .hm-logo{width:76px;height:76px;flex:none;stroke:none;filter:drop-shadow(0 10px 24px rgba(30,158,86,.35))}
+.hm-hero h1{margin:0;font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.5px}
+.hm-hero h1 span{background:linear-gradient(90deg,#3ddc84,#7ee8b0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hm-hero p{margin:8px 0 0;color:#9aa7b6;font-size:15px;line-height:1.5}
+.hm-hero br.m{display:none}
+.hm-ic{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:rgba(61,220,132,.12);color:var(--acc2);flex:none}
+.hm-ic svg{width:24px;height:24px}
+.hm-ic.big{width:56px;height:56px;border-radius:16px;background:linear-gradient(180deg,#22b062,#16803f);color:#fff;box-shadow:0 8px 22px rgba(30,158,86,.4)}
+#home .hm-ic.big svg{fill:currentColor;width:26px;height:26px}
+.hm-ic.sm{width:34px;height:34px;border-radius:10px;background:rgba(74,163,255,.14);color:#9fd0ff}
+.hm-resume{display:flex;align-items:center;gap:16px;text-align:left;padding:16px 18px;border-radius:18px;background:linear-gradient(135deg,rgba(30,158,86,.16),rgba(20,26,33,.9) 60%);border:1px solid rgba(61,220,132,.35);box-shadow:var(--shadow);white-space:normal;animation:rise .45s ease-out}
+.hm-resume:hover{border-color:rgba(61,220,132,.7);background:linear-gradient(135deg,rgba(30,158,86,.24),rgba(20,26,33,.9) 60%)}
+.hm-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.hm-txt small{color:var(--acc2);font-weight:700;font-size:12px;letter-spacing:.6px}
+.hm-txt b{font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-txt em{font-style:normal;color:#93a0ae;font-size:13px}
+.hm-go{color:var(--acc2);font-weight:700;flex:none}
+.hm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;animation:rise .5s ease-out}
+.hm-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;padding:16px;border-radius:16px;background:rgba(20,26,33,.85);border:1px solid #26303b;white-space:normal;min-height:140px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hm-card:hover{border-color:#3a4756;background:rgba(28,35,44,.92);transform:translateY(-2px);box-shadow:var(--shadow)}
+.hm-card b{font-size:15.5px}
+.hm-card em{font-style:normal;color:#8593a2;font-size:12.5px;line-height:1.35;margin-top:-6px}
+.hm-card.pri{border-color:rgba(61,220,132,.45);background:linear-gradient(160deg,rgba(30,158,86,.2),rgba(20,26,33,.9) 70%)}
+.hm-card.pri .hm-ic{background:var(--acc);color:#fff}
+.hm-tip{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:rgba(74,163,255,.07);border:1px solid rgba(74,163,255,.3);color:#c4dcf5;font-size:13.5px;line-height:1.45}
+.hm-feat{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.hm-feat li{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid #232c36;color:#9fabb8;font-size:12.5px}
+.hm-feat li::before{content:"✓ ";color:var(--acc2)}
+.hm-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:14px;border-top:1px solid #1d252e;color:#5f6c7a;font-size:12px;letter-spacing:.5px}
+.hm-foot span:first-child{font-weight:700;color:#7d8a98;letter-spacing:1.5px}
+.hm-link{display:inline-flex;align-items:center;gap:6px;background:transparent;border-color:transparent;color:#9aa7b6;font-size:12.5px}
+.hm-link svg{width:16px;height:16px}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:760px){
+  .hm-wrap{padding-top:calc(26px + env(safe-area-inset-top));gap:16px}
+  .hm-hero{gap:14px}
+  #home .hm-logo{width:60px;height:60px}
+  .hm-hero h1{font-size:31px}
+  .hm-hero p{font-size:13.5px}
+  .hm-hero br.m{display:inline}
+  .hm-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .hm-card{min-height:118px;padding:14px}
+  .hm-resume{padding:14px}
+  .hm-ic.big{width:48px;height:48px}
+  .hm-txt b{font-size:17px}
+  .hm-go{display:none}
+}

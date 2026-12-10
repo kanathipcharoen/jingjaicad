@@ -13,29 +13,29 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jingjai CAD">
-<link rel="stylesheet" href="css/app.css?v=7">
+<link rel="stylesheet" href="css/app.css?v=8">
 </head>
 <body>
 <div id="app">
   <header id="topbar">
-    <div class="brand"><img src="icons/icon.svg" alt=""><span>Jingjai CAD</span></div>
+    <button class="brand" id="brandBtn" title="หน้าแรก"><img src="icons/icon.svg" alt=""><span>Jingjai <b>CAD</b></span></button>
     <div class="tb-scroll">
-      <button data-cmd="NEW" title="เริ่มงานใหม่">ใหม่</button>
-      <button data-cmd="OPEN" title="เปิดไฟล์ / นำเข้า DXF, CSV, TXT, Excel">เปิด/นำเข้า</button>
-      <button data-cmd="PASTEPTS" title="พิมพ์หรือวางค่าพิกัดหลายจุด">พิมพ์พิกัด</button>
-      <button data-cmd="SAVE" title="บันทึกไฟล์งาน (.jcad)">บันทึก</button>
-      <button data-cmd="EXPORT" title="ส่งออก DXF / CSV">ส่งออก</button>
-      <button data-cmd="PLOT" title="พิมพ์ / บันทึก PDF ตามมาตราส่วน">พิมพ์ PDF</button>
+      <button data-cmd="HOME" class="ic" title="หน้าแรก"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>หน้าแรก</span></button>
+      <button data-cmd="OPEN" class="ic" title="เปิดไฟล์ / นำเข้า DXF, CSV, TXT, Excel"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H3z"/><path d="M3 10h18l-2 9H5z"/></svg><span>เปิด/นำเข้า</span></button>
+      <button data-cmd="PASTEPTS" class="ic" title="พิมพ์หรือวางค่าพิกัดหลายจุด"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M7 14h10"/></svg><span>พิมพ์พิกัด</span></button>
+      <button data-cmd="SAVE" class="ic" title="บันทึกไฟล์งาน (.jcad)"><svg viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8V3M7 21v-7h10v7"/></svg><span>บันทึก</span></button>
+      <button data-cmd="EXPORT" class="ic" title="ส่งออก DXF / CSV"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>ส่งออก</span></button>
+      <button data-cmd="PLOT" class="ic" title="พิมพ์ / บันทึก PDF ตามมาตราส่วน"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>PDF</span></button>
       <span class="sep"></span>
-      <button data-cmd="UNDO" title="ย้อนกลับ (Ctrl+Z)">↶</button>
-      <button data-cmd="REDO" title="ทำซ้ำ (Ctrl+Y)">↷</button>
+      <button data-cmd="UNDO" class="ic sq" title="ย้อนกลับ (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button data-cmd="REDO" class="ic sq" title="ทำซ้ำ (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
       <span class="sep"></span>
-      <button data-cmd="LAYER" title="เลเยอร์">เลเยอร์</button>
-      <button data-cmd="POINTS" title="ตารางจุดพิกัด">ตารางจุด</button>
-      <button data-cmd="PROPERTIES" title="คุณสมบัติวัตถุที่เลือก">คุณสมบัติ</button>
-      <button data-cmd="CS" title="แปลงระบบพิกัด">แปลงพิกัด</button>
-      <button data-cmd="SETTINGS" title="ตั้งค่า">ตั้งค่า</button>
-      <button data-cmd="HELP" title="รายการคำสั่ง">คำสั่ง ?</button>
+      <button data-cmd="LAYER" class="ic" title="เลเยอร์"><svg viewBox="0 0 24 24"><path d="M12 4l9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4M3 16l9 4 9-4"/></svg><span>เลเยอร์</span></button>
+      <button data-cmd="POINTS" class="ic" title="ตารางจุดพิกัด"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg><span>ตารางจุด</span></button>
+      <button data-cmd="PROPERTIES" class="ic" title="คุณสมบัติวัตถุที่เลือก"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>คุณสมบัติ</span></button>
+      <button data-cmd="CS" class="ic" title="แปลงระบบพิกัด"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>พิกัด</span></button>
+      <button data-cmd="SETTINGS" class="ic" title="ตั้งค่า"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>ตั้งค่า</span></button>
+      <button data-cmd="HELP" class="ic" title="รายการคำสั่ง"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6V14"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg><span>คำสั่ง</span></button>
     </div>
   </header>
 
@@ -50,11 +50,12 @@
     <div id="selbar" hidden></div>
     <button id="pickBtn" hidden>📍 ปักจุด</button>
     <div id="viewbtns">
-      <button id="btnTcur" title="เคอร์เซอร์ลากแบบเมาส์ (มือถือ)">🖱</button>
-      <button id="btnGps" title="แสดงตำแหน่ง GPS ของฉัน">📡</button>
-      <button data-cmd="ZE" title="ซูมดูทั้งหมด">⤢</button>
-      <button data-cmd="ZIN" title="ซูมเข้า">＋</button>
-      <button data-cmd="ZOUT" title="ซูมออก">－</button>
+      <button id="btnBox" title="ลากเลือก: ลากนิ้วคลุมวัตถุเพื่อเลือก (สองนิ้ว = เลื่อน/ซูม)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="14" height="11" stroke-dasharray="3 2"/><path d="M13 11l8 3.4-3.4 1.3L16.3 19z" fill="currentColor"/></svg></button>
+      <button id="btnTcur" title="เคอร์เซอร์ลากแบบเมาส์ (มือถือ)"><svg viewBox="0 0 24 24"><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/><rect x="10" y="10" width="4" height="4"/></svg></button>
+      <button id="btnGps" title="แสดงตำแหน่ง GPS ของฉัน"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+      <button data-cmd="ZE" title="ซูมดูทั้งหมด"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button data-cmd="ZIN" title="ซูมเข้า"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button data-cmd="ZOUT" title="ซูมออก"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
     </div>
   </main>
 
@@ -89,14 +90,15 @@
 <div id="printArea"></div>
 <input type="file" id="fileIn" hidden accept=".dxf,.csv,.txt,.xyz,.pnt,.xlsx,.xls,.jcad,.json">
 
-<script src="js/geo.js?v=7"></script>
-<script src="js/dxf.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
-<script src="js/io.js?v=7"></script>
-<script src="js/ui.js?v=7"></script>
-<script src="js/mobile.js?v=7"></script>
-<script src="js/survey.js?v=7"></script>
-<script src="js/more.js?v=7"></script>
+<script src="js/geo.js?v=8"></script>
+<script src="js/dxf.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
+<script src="js/io.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/mobile.js?v=8"></script>
+<script src="js/survey.js?v=8"></script>
+<script src="js/more.js?v=8"></script>
+<script src="js/home.js?v=8"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

@@ -36,21 +36,41 @@ const IO = (() => {
   const safeName = s => String(s || 'งาน').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80);
 
   // ---------- เปิดไฟล์ ----------
-  function openFile() { const f = $('#fileIn'); f.value = ''; f.onchange = () => { if (f.files[0]) handleFile(f.files[0]); }; f.click(); }
+  // iPad/iPhone: Safari แปลง accept=".dxf" เป็นชนิดไฟล์ของระบบ แต่ iOS ไม่รู้จัก .dxf/.jcad → ไฟล์เป็นสีเทาเลือกไม่ได้
+  // จึงไม่ใส่ accept บน iOS (เลือกได้ทุกไฟล์) แล้วตรวจชนิดเองจากนามสกุล/เนื้อหาใน handleFile
+  const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function openFile() {
+    const f = $('#fileIn'); if (IS_IOS) f.removeAttribute('accept');
+    f.value = ''; f.onchange = () => { if (f.files[0]) handleFile(f.files[0]); }; f.click();
+  }
+  const readBuf = file => file.arrayBuffer ? file.arrayBuffer() : new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsArrayBuffer(file); });
+  function sniff(buf) {   // เดาชนิดไฟล์จากเนื้อหา (กรณีไม่มีนามสกุล หรือ iOS เปลี่ยนชื่อ)
+    const u = new Uint8Array(buf, 0, Math.min(buf.byteLength, 400)), head = String.fromCharCode(...u);
+    if (/^\s*0\s*\r?\n\s*(SECTION|\$?HEADER)/i.test(head) || /\r?\n\s*SECTION\s*\r?\n\s*2\s*\r?\n\s*(HEADER|ENTITIES|TABLES|BLOCKS)/i.test(head)) return 'dxf';
+    if (head.startsWith('AC10')) return 'dwg';
+    if (u[0] === 0x50 && u[1] === 0x4b) return 'xlsx';
+    if (u[0] === 0xd0 && u[1] === 0xcf) return 'xls';
+    if (/^\s*\{/.test(head) && head.includes('JingjaiCAD')) return 'jcad';
+    return 'txt';
+  }
   function decodeText(buf) { try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, ''); } catch { return new TextDecoder('windows-874').decode(buf); } }
   async function handleFile(file) {
-    const ext = file.name.split('.').pop().toLowerCase();
+    const KNOWN = ['dxf', 'csv', 'txt', 'xyz', 'pnt', 'xlsx', 'xls', 'jcad', 'json', 'dwg'];
+    let ext = (file.name.includes('.') ? file.name.split('.').pop() : '').toLowerCase().trim();
     try {
-      if (ext === 'dxf') return importDXF(await file.arrayBuffer(), file.name);
-      if (['csv', 'txt', 'xyz', 'pnt'].includes(ext)) return pointsDialog(decodeText(await file.arrayBuffer()), file.name);
+      log(`กำลังอ่าน ${file.name} (${(file.size / 1024).toFixed(0)} KB)...`);
+      const buf = await readBuf(file);
+      if (!KNOWN.includes(ext) || ext === 'txt') { const g = sniff(buf); if (!KNOWN.includes(ext) || g === 'dxf') ext = g; }
+      if (ext === 'dxf') return importDXF(buf, file.name);
+      if (['csv', 'txt', 'xyz', 'pnt'].includes(ext)) return pointsDialog(decodeText(buf), file.name);
       if (ext === 'xlsx' || ext === 'xls') {
         log('กำลังโหลดตัวอ่าน Excel...'); await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const wb = XLSX.read(buf, { type: 'array' });
         const sheets = wb.SheetNames.map(n => [n, XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS: '\t', blankrows: false })]);
         return pointsDialog(sheets[0][1], file.name, sheets);
       }
       if (ext === 'jcad' || ext === 'json') {
-        const o = JSON.parse(await file.text()); if (!Array.isArray(o.ents)) throw new Error('ไม่ใช่ไฟล์งาน Jingjai CAD');
+        const o = JSON.parse(decodeText(buf)); if (!Array.isArray(o.ents)) throw new Error('ไม่ใช่ไฟล์งาน Jingjai CAD');
         if (S.ents.length && !await UI.confirm('เปิดไฟล์งาน', `เปิด "${file.name}" แทนงานปัจจุบัน? (งานปัจจุบันจะถูกแทนที่ ถ้ายังไม่บันทึกให้กด "บันทึก" ก่อน)`)) return;
         loadDoc(o, false); log(`เปิด ${file.name}: ${S.ents.length} วัตถุ`); return;
       }

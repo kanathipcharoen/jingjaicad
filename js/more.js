@@ -817,6 +817,9 @@ Object.assign(ICONS, {
   PLCSV: '<path d="M3 18l5-9 5 5 4-8"/><circle cx="3" cy="18" r="1.5"/><circle cx="8" cy="9" r="1.5"/><circle cx="13" cy="14" r="1.5"/><path d="M16 21h6M19 16v5"/>',
   IMAGE: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/>',
   IMGALPHA: '<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="3 2"/><path d="M3 19L21 5"/>',
+  BOXSEL: '<rect x="3" y="5" width="14" height="11" stroke-dasharray="3 2"/><path d="M13 12l7 3-3 1.2L15.8 19z" fill="currentColor"/>',
+  GROUP: '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2"/><rect x="6" y="7" width="6" height="5"/><circle cx="15.5" cy="15" r="3"/>',
+  UNGROUP: '<rect x="3" y="4" width="8" height="7"/><circle cx="16.5" cy="16" r="3.5"/><path d="M14 4h7M17.5 4v0M4 15h5M4 19h5"/>',
   SELECTALL: '<rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/><path d="M8 12l3 3 5-6"/>',
   CS: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   OSNAP: '<rect x="8" y="8" width="8" height="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
@@ -839,7 +842,7 @@ const CAT_ICONS = {
 TOOLS.length = 0;
 TOOLS.push(
   ['วาด', ['LINE', 'เส้น'], ['PLINE', 'โพลีไลน์'], ['CIRCLE', 'วงกลม'], ['ARC', 'อาร์ค'], ['RECTANG', 'สี่เหลี่ยม'], ['ELLIPSE', 'วงรี'], ['POINT', 'จุดพิกัด'], ['TEXT', 'ข้อความ'], ['LEADER', 'Leader'], ['SKETCH', 'วาดมือ'], ['REVCLOUD', 'เส้นเมฆ'], ['DIVIDE', 'แบ่งส่วน'], ['HATCH', 'Hatch']],
-  ['แก้ไข', ['ERASE', 'ลบ'], ['MOVE', 'ย้าย'], ['COPY', 'คัดลอก'], ['ROTATE', 'หมุน'], ['SCALE', 'สเกล'], ['ALIGN', 'AL จัดแนว'], ['MIRROR', 'สะท้อน'], ['OFFSET', 'ออฟเซ็ต'], ['TRIM', 'พรุน/ตัด'], ['EXTEND', 'ขยาย'], ['FILLET', 'มุมโค้งมน'], ['CHAMFER', 'มุมเฉียง'], ['JOIN', 'รวมเส้น'], ['EXPLODE', 'ระเบิด'], ['MATCHPROP', 'คัดลอกคุณสมบัติ'], ['UNDO', 'ย้อนกลับ']],
+  ['แก้ไข', ['BOXSEL', 'ลากเลือก'], ['SELECTALL', 'เลือกทั้งหมด'], ['GROUP', 'รวมกลุ่ม'], ['UNGROUP', 'แยกกลุ่ม'], ['ERASE', 'ลบ'], ['MOVE', 'ย้าย'], ['COPY', 'คัดลอก'], ['ROTATE', 'หมุน'], ['SCALE', 'สเกล'], ['ALIGN', 'AL จัดแนว'], ['MIRROR', 'สะท้อน'], ['OFFSET', 'ออฟเซ็ต'], ['TRIM', 'พรุน/ตัด'], ['EXTEND', 'ขยาย'], ['FILLET', 'มุมโค้งมน'], ['CHAMFER', 'มุมเฉียง'], ['JOIN', 'รวมเส้น'], ['EXPLODE', 'ระเบิด'], ['MATCHPROP', 'คัดลอกคุณสมบัติ'], ['UNDO', 'ย้อนกลับ']],
   ['บอกขนาด', ['DIMALIGNED', 'มิติแนวเฉียง'], ['DIMLINEAR', 'มิติเชิงเส้น'], ['DIMANGULAR', 'มิติเชิงมุม'], ['DIMRADIUS', 'มิติรัศมี'], ['DIMDIAMETER', 'เส้นผ่านศก.'], ['DIMARC', 'ความยาวโค้ง'], ['LABEL', 'ป้ายพิกัด'], ['LEADER', 'Leader']],
   ['วัด', ['DIST', 'วัดความยาว'], ['MEASURE', 'วัดต่อเนื่อง'], ['MBATCH', 'Batch รวม'], ['AREA', 'พื้นที่'], ['ID', 'วัดพิกัด'], ['MANGLE', 'วัดมุม'], ['MARC', 'ความยาวโค้ง'], ['MSCALE', 'ตั้งอัตราส่วน'], ['MUNITS', 'หน่วย/ความแม่นยำ'], ['MRESULT', 'ดูผลลัพธ์'], ['LIST', 'ข้อมูลวัตถุ']],
   ['เลเยอร์', ['LAYNEW', 'เลเยอร์ใหม่'], ['LAYER', 'รายการเลเยอร์'], ['LAYOFF', 'ปิดเลเยอร์'], ['LAYISO', 'ปิดอื่นๆ'], ['LAYP', 'เลเยอร์ก่อนหน้า'], ['LAYON', 'เปิดทั้งหมด'], ['LAYMCUR', 'ตั้งปัจจุบัน'], ['LAYLOCK', 'ล็อกเลเยอร์']],

@@ -26,13 +26,16 @@ const Mobile = (() => {
   }
   function setTcur(v) { S.set.tcur = v; if (v && (cursorS.x < 1 || cursorS.x > W || cursorS.y > H)) cursorS = { x: W / 2, y: H / 2 }; IO.scheduleSave(); sync(); redraw(); toast(v ? 'โหมดเคอร์เซอร์: ลากนิ้วเดียวเลื่อนเคอร์เซอร์ · สองนิ้วเลื่อน/ซูมแบบ · แตะ = เลือกตรงนิ้ว · ปุ่ม 📍 = ปักตรงเคอร์เซอร์' : 'โหมดสัมผัสปกติ: ลากนิ้วเดียวเลื่อนแบบ · แตะ = เลือก/ปักจุด', 4500); }
   $('#btnTcur').onclick = () => setTcur(!S.set.tcur);
+  $('#btnBox').onclick = () => setBoxSel(!S.set.boxSel);
   pick.onclick = ev => { ev.preventDefault(); clickAtCursor(); sync(); };
 
   // ---------- แถบคำสั่งเมื่อเลือกวัตถุ ----------
   function buildSelbar() {
-    const pts = [...sel].filter(e => e.type === 'point').length;
+    const pts = [...sel].filter(e => e.type === 'point').length, gs = new Set([...sel].map(e => e.grp || 0));
+    const canG = sel.size > 1 && (gs.size > 1 || gs.has(0)), hasG = [...gs].some(Boolean);
     selbar.innerHTML = `<span class="cnt">เลือก ${sel.size}</span>
       <button data-cmd="ERASE" class="danger">🗑 ลบ</button><button data-cmd="MOVE">ย้าย</button><button data-cmd="COPY">คัดลอก</button>
+      ${canG ? '<button data-cmd="GROUP" class="grpb">▣ รวมกลุ่ม</button>' : ''}${hasG ? '<button data-cmd="UNGROUP">⊟ แยกกลุ่ม</button>' : ''}
       <button data-cmd="ROTATE">หมุน</button><button data-cmd="SCALE">สเกล</button><button data-cmd="ALIGN">AL</button>
       ${pts ? '<button data-cmd="LABELPTS">ป้ายพิกัด</button>' : ''}<button data-cmd="LIST">ข้อมูล</button><button data-cmd="PROPERTIES">คุณสมบัติ</button>
       <button id="sbClear">✕</button>`;
@@ -40,7 +43,7 @@ const Mobile = (() => {
   }
   let lastSelKey = '';
   function sync() {
-    $('#btnTcur').classList.toggle('on', !!S.set.tcur); $('#btnGps').classList.toggle('on', gps.on);
+    $('#btnTcur').classList.toggle('on', !!S.set.tcur); $('#btnBox').classList.toggle('on', !!S.set.boxSel || !!(Cmd.req && Cmd.req.kind === 'select')); $('#btnGps').classList.toggle('on', gps.on);
     const r = Cmd.req;
     if (cursorOn()) {
       pick.hidden = false;
@@ -49,7 +52,7 @@ const Mobile = (() => {
       if (r && r.kind === 'string') pick.hidden = true;
     } else pick.hidden = true;
     const showSel = narrow() && sel.size > 0 && !Cmd.active;
-    const key = showSel ? sel.size + ':' + [...sel].some(e => e.type === 'point') : '';
+    const key = showSel ? sel.size + ':' + [...sel].some(e => e.type === 'point') + ':' + [...new Set([...sel].map(e => e.grp || 0))].join(',') : '';
     if (key !== lastSelKey) { lastSelKey = key; if (showSel) buildSelbar(); }
     selbar.hidden = !showSel;
     navRender();
