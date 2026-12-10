@@ -7,7 +7,7 @@ const IO = (() => {
   async function put(k, v) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction(ST, 'readwrite'); tx.objectStore(ST).put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
   async function getK(k) { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction(ST).objectStore(ST).get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
   let saveT = 0;
-  function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(() => put('current', docJSON()).catch(e => console.warn(e)), 700); }
+  function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(() => { put('current', docJSON()).catch(e => console.warn(e)); try { localStorage.setItem('jc_saved', Date.now()); } catch { } }, 700); }
   const docJSON = () => JSON.stringify({ app: 'JingjaiCAD', v: 1, name: S.name, ents: S.ents, layers: S.layers, cur: S.cur, nid: S.nid, set: S.set, view: { ...view }, imgs: S.imgs, views: S.views, meas: S.meas });
   function loadDoc(o, keepView) {
     S.ents = Array.isArray(o.ents) ? o.ents : []; S.layers = o.layers && Object.keys(o.layers).length ? o.layers : { '0': { color: '#ffffff', on: true, lock: false } };

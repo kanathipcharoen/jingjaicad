@@ -1,6 +1,6 @@
 /* Jingjai CAD — service worker: ใช้งานออฟไลน์ได้ */
-const CACHE = 'jingjaicad-v8';
-const FILES = ['./', 'index.html', 'css/app.css?v=8', 'js/geo.js?v=8', 'js/dxf.js?v=8', 'js/app.js?v=8', 'js/io.js?v=8', 'js/ui.js?v=8', 'js/mobile.js?v=8', 'js/survey.js?v=8', 'js/more.js?v=8', 'js/home.js?v=8',
+const CACHE = 'jingjaicad-v9';
+const FILES = ['./', 'index.html', 'css/app.css?v=9', 'js/geo.js?v=9', 'js/dxf.js?v=9', 'js/app.js?v=9', 'js/io.js?v=9', 'js/ui.js?v=9', 'js/mobile.js?v=9', 'js/survey.js?v=9', 'js/more.js?v=9', 'js/art.js?v=9', 'js/home.js?v=9', 'icons/brand.png?v=9',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -8,7 +8,7 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin === location.origin || url.hostname === 'cdnjs.cloudflare.com') {
+  if (url.origin === location.origin || url.hostname === 'cdnjs.cloudflare.com' || url.hostname.startsWith('fonts.g')) {
     e.respondWith(fetch(req, url.origin === location.origin ? { cache: 'no-cache' } : {}).then(res => { if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return res; })
       .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
   }

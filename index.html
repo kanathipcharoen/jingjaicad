@@ -13,7 +13,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jingjai CAD">
-<link rel="stylesheet" href="css/app.css?v=8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css?v=9">
 </head>
 <body>
 <div id="app">
@@ -90,15 +92,16 @@
 <div id="printArea"></div>
 <input type="file" id="fileIn" hidden accept=".dxf,.csv,.txt,.xyz,.pnt,.xlsx,.xls,.jcad,.json">
 
-<script src="js/geo.js?v=8"></script>
-<script src="js/dxf.js?v=8"></script>
-<script src="js/app.js?v=8"></script>
-<script src="js/io.js?v=8"></script>
-<script src="js/ui.js?v=8"></script>
-<script src="js/mobile.js?v=8"></script>
-<script src="js/survey.js?v=8"></script>
-<script src="js/more.js?v=8"></script>
-<script src="js/home.js?v=8"></script>
+<script src="js/geo.js?v=9"></script>
+<script src="js/dxf.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
+<script src="js/io.js?v=9"></script>
+<script src="js/ui.js?v=9"></script>
+<script src="js/mobile.js?v=9"></script>
+<script src="js/survey.js?v=9"></script>
+<script src="js/more.js?v=9"></script>
+<script src="js/art.js?v=9"></script>
+<script src="js/home.js?v=9"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
