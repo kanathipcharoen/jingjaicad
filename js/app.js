@@ -832,10 +832,17 @@ const COMMANDS = {
     let d = await getNum(`ระยะ offset <${fmt(S.set.lastOff || 1)}>`, { def: S.set.lastOff || 1, allowPt: true }); if (d === null) return;
     if (typeof d === 'object') { const q = await getPoint('จุดที่สอง', { base: d }); if (!q) return; d = Geo.dist(d, q); }
     S.set.lastOff = d;
+    const offOK = e => editable(e) && ['line', 'pline', 'circle', 'arc'].includes(e.type);
+    log(`OFFSET ระยะ ${fmt(d)}: แตะทีละเส้น หรือลากกรอบเลือกหลายเส้น — ซ้าย→ขวา (น้ำเงิน) = เส้นที่อยู่ในกรอบทั้งตัว, ขวา→ซ้าย (เขียว) = เส้นที่ทับกรอบ แล้วแตะด้านที่ต้องการ`);
     for (;;) {
-      const h = await getEnt('เลือกวัตถุที่จะ offset (Enter จบ)'); if (!h) break; sel.clear(); sel.add(h.e); redraw();
-      const side = await getPoint('คลิกด้านที่ต้องการ', { preview: q => { const o = offsetEnt(h.e, d, q); return o ? [o] : []; } }); sel.clear(); if (!side) break;
-      const o = offsetEnt(h.e, d, side); if (o) { mark(); addEnt(o); } else log('offset วัตถุนี้ไม่ได้', 'e'); redraw();
+      const h = await getEnt(`เลือกวัตถุที่จะ offset ${fmt(d)} — แตะ หรือลากกรอบหลายเส้น (Enter จบ)`, { multi: true, filter: offOK }); if (!h) break;
+      const L = h.multi ? [...new Set(multiPicks(h, offOK).map(x => x.e))] : [h.e];
+      if (!L.length) { log('ไม่มีเส้นที่ offset ได้ในกรอบ', 'e'); continue; }
+      sel.clear(); L.forEach(e => sel.add(e)); redraw();
+      const side = await getPoint(`แตะด้านที่ต้องการ (${L.length} วัตถุ)`, { preview: q => L.map(e => offsetEnt(e, d, q)).filter(Boolean) }); sel.clear(); if (!side) break;
+      const O = L.map(e => offsetEnt(e, d, side)).filter(Boolean);
+      if (O.length) { mark(); O.forEach(addEnt); if (L.length > 1) log(`offset ${O.length} วัตถุ`, 'r'); } else log('offset วัตถุนี้ไม่ได้', 'e');
+      Cmd.marked = false; redraw();
     }
   } },
   TRIM: { th: 'ตัด', fn: () => trimExtend(true) },
